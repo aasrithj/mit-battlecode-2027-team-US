@@ -52,7 +52,17 @@ public class RobotPlayer {
                     }
                 }
 
-                // 4. Keep exact original movement so our Rat King never gets cornered
+                // 4. Baby rats turn toward the closest cheese or enemy they can sense.
+                // The Rat King keeps its exact original movement so it never gets cornered.
+                MapLocation target = rc.getType() == UnitType.BABY_RAT ? findTarget(rc) : null;
+                if (target != null) {
+                    Direction toTarget = rc.getLocation().directionTo(target);
+                    if (toTarget != rc.getDirection() && rc.canTurn(toTarget)) {
+                        rc.turn(toTarget);
+                    }
+                }
+
+                // Then step forward, or turn at random if something is in the way
                 if (rc.canMoveForward()) {
                     rc.moveForward();
                 } else {
@@ -69,5 +79,29 @@ public class RobotPlayer {
                 Clock.yield();
             }
         }
+    }
+
+    /** Returns the closest cheese or enemy rat this robot can sense, or null if there is none. */
+    static MapLocation findTarget(RobotController rc) throws GameActionException {
+        MapLocation me = rc.getLocation();
+        MapLocation best = null;
+        int bestDist = Integer.MAX_VALUE;
+
+        for (MapInfo tile : rc.senseNearbyMapInfos()) {
+            int dist = me.distanceSquaredTo(tile.getMapLocation());
+            // dist > 0: there is no direction to turn toward a tile we are standing on
+            if (tile.getCheeseAmount() > 0 && dist > 0 && dist < bestDist) {
+                best = tile.getMapLocation();
+                bestDist = dist;
+            }
+        }
+        for (RobotInfo robot : rc.senseNearbyRobots(-1, rc.getTeam().opponent())) {
+            int dist = me.distanceSquaredTo(robot.getLocation());
+            if (dist < bestDist) {
+                best = robot.getLocation();
+                bestDist = dist;
+            }
+        }
+        return best;
     }
 }

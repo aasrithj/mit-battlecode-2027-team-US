@@ -91,6 +91,10 @@ public class RobotPlayer {
                 // Then step forward, or turn at random if something is in the way
                 if (rc.getType() == UnitType.RAT_KING && fleeFromCats(rc)) {
                     // A cat is close, so the king has already done its movement for this turn
+                } else if (rc.getType() == UnitType.BABY_RAT && (delivering || target == null)
+                        && digAhead(rc)) {
+                    // Dig while exploring or delivering, but not while chasing something we can see.
+                    // Keep facing the dirt until it is gone instead of turning away.
                 } else if (rc.canMoveForward()) {
                     rc.moveForward();
                 } else if (!delivering || rc.isMovementReady()) {
@@ -145,6 +149,23 @@ public class RobotPlayer {
                 rc.turn(best);
             }
             rc.move(best);
+        }
+        return true;
+    }
+
+    /**
+     * If the tile in front is dirt, digs it out (5 cheese), or waits if digging is on cooldown.
+     * Some maps seal our Rat King in with dirt, so without this no rat ever reaches any cheese.
+     * Returns false if there is no dirt ahead or we cannot afford to dig.
+     */
+    static boolean digAhead(RobotController rc) throws GameActionException {
+        MapLocation ahead = rc.adjacentLocation(rc.getDirection());
+        if (!rc.canSenseLocation(ahead) || !rc.senseMapInfo(ahead).isDirt()
+                || rc.getAllCheese() < GameConstants.DIG_DIRT_CHEESE_COST) {
+            return false;
+        }
+        if (rc.canRemoveDirt(ahead)) {
+            rc.removeDirt(ahead);
         }
         return true;
     }

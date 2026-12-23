@@ -6,6 +6,8 @@ import java.util.Random;
 public class RobotPlayer {
     static int turnCount = 0;
     static int ratsBuilt = 0;
+    static int detourTurns = 0; // turns left walking around an obstacle on the way to the Rat King
+    static final int DETOUR_LENGTH = 5;
     static final Random rng = new Random(6147);
 
     static final Direction[] directions = {
@@ -52,24 +54,53 @@ public class RobotPlayer {
                     }
                 }
 
-                // 4. Baby rats turn toward the closest cheese or enemy they can sense.
+                // 4. Baby rats carrying cheese head for our Rat King and hand it over.
+                // Otherwise they turn toward the closest cheese or enemy they can sense.
                 // The Rat King keeps its exact original movement so it never gets cornered.
-                MapLocation target = rc.getType() == UnitType.BABY_RAT ? findTarget(rc) : null;
+                boolean delivering = rc.getType() == UnitType.BABY_RAT && rc.getRawCheese() > 0;
+                MapLocation target = null;
+                if (delivering) {
+                    MapLocation king = new MapLocation(rc.readSharedArray(0), rc.readSharedArray(1));
+                    boolean inRange = rc.getLocation().distanceSquaredTo(king)
+                            <= GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED;
+                    if (inRange || detourTurns == 0) {
+                        target = king;
+                    } else {
+                        detourTurns--;
+                    }
+                } else if (rc.getType() == UnitType.BABY_RAT) {
+                    target = findTarget(rc);
+                }
+
                 if (target != null) {
                     Direction toTarget = rc.getLocation().directionTo(target);
                     if (toTarget != rc.getDirection() && rc.canTurn(toTarget)) {
                         rc.turn(toTarget);
+                    }
+                    // We must face the Rat King to hand over cheese, so try this after turning
+                    if (delivering && rc.canTransferCheese(target, rc.getRawCheese())) {
+                        rc.transferCheese(target, rc.getRawCheese());
                     }
                 }
 
                 // Then step forward, or turn at random if something is in the way
                 if (rc.canMoveForward()) {
                     rc.moveForward();
-                } else {
+                } else if (!delivering || rc.isMovementReady()) {
+                    // Cheese slows a rat down. While delivering, "can't move" often just means it is
+                    // still on cooldown, so it waits and keeps facing the king instead of turning away.
                     Direction dir = directions[rng.nextInt(8)];
                     if (rc.canTurn(dir)) {
                         rc.turn(dir);
+                        // Walk this way for a bit, or we would turn straight back into the obstacle
+                        detourTurns = DETOUR_LENGTH;
                     }
+                }
+
+                // The Rat King shares its location so baby rats can find it from anywhere
+                if (rc.getType() == UnitType.RAT_KING) {
+                    rc.writeSharedArray(0, rc.getLocation().x);
+                    rc.writeSharedArray(1, rc.getLocation().y);
                 }
             } catch (GameActionException e) {
                 e.printStackTrace();

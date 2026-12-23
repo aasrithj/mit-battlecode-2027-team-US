@@ -8,6 +8,8 @@ public class RobotPlayer {
     // Only build rats with cheese above this. We start with 2500 and the Rat King eats 2 per round,
     // so a low reserve spends its food on rats and it starves on maps with little cheese.
     static final int CHEESE_RESERVE = 2300;
+    // The Rat King backs away from cats within this squared distance (25 is as far as it can see)
+    static final int CAT_FLEE_RADIUS_SQUARED = 25;
     static int detourTurns = 0; // turns left walking around an obstacle on the way to the Rat King
     static final int DETOUR_LENGTH = 5;
     static final Random rng = new Random(6147);
@@ -59,7 +61,7 @@ public class RobotPlayer {
 
                 // 4. Baby rats carrying cheese head for our Rat King and hand it over.
                 // Otherwise they turn toward the closest cheese or enemy they can sense.
-                // The Rat King keeps its exact original movement so it never gets cornered.
+                // The Rat King wanders as before, unless a cat is close: then it backs away.
                 boolean delivering = rc.getType() == UnitType.BABY_RAT && rc.getRawCheese() > 0;
                 MapLocation target = null;
                 if (delivering) {
@@ -87,7 +89,9 @@ public class RobotPlayer {
                 }
 
                 // Then step forward, or turn at random if something is in the way
-                if (rc.canMoveForward()) {
+                if (rc.getType() == UnitType.RAT_KING && fleeFromCats(rc)) {
+                    // A cat is close, so the king has already done its movement for this turn
+                } else if (rc.canMoveForward()) {
                     rc.moveForward();
                 } else if (!delivering || rc.isMovementReady()) {
                     // Cheese slows a rat down. While delivering, "can't move" often just means it is
@@ -100,7 +104,8 @@ public class RobotPlayer {
                     }
                 }
 
-                // The Rat King shares its location so baby rats can find it from anywhere
+                // The Rat King shares its location every turn, after moving, so that baby rats
+                // always head for where it is now
                 if (rc.getType() == UnitType.RAT_KING) {
                     rc.writeSharedArray(0, rc.getLocation().x);
                     rc.writeSharedArray(1, rc.getLocation().y);
@@ -113,6 +118,46 @@ public class RobotPlayer {
                 Clock.yield();
             }
         }
+    }
+
+    /**
+     * If a cat is within the flee radius, steps to the tile farthest from the closest cat, or stays
+     * put if every open tile is closer. Returns false if there is no cat nearby.
+     */
+    static boolean fleeFromCats(RobotController rc) throws GameActionException {
+        RobotInfo[] nearby = rc.senseNearbyRobots(CAT_FLEE_RADIUS_SQUARED, Team.NEUTRAL);
+        int bestDist = closestCatDistance(nearby, rc.getLocation());
+        if (bestDist == Integer.MAX_VALUE) {
+            return false;
+        }
+
+        Direction best = null;
+        for (Direction dir : directions) {
+            int dist = closestCatDistance(nearby, rc.getLocation().add(dir));
+            if (dist > bestDist && rc.canMove(dir)) {
+                best = dir;
+                bestDist = dist;
+            }
+        }
+        if (best != null) {
+            // Turn first, so that once the cat is gone the king keeps walking away from it
+            if (best != rc.getDirection() && rc.canTurn(best)) {
+                rc.turn(best);
+            }
+            rc.move(best);
+        }
+        return true;
+    }
+
+    /** Squared distance from loc to the closest cat in robots, or Integer.MAX_VALUE if there is none. */
+    static int closestCatDistance(RobotInfo[] robots, MapLocation loc) {
+        int closest = Integer.MAX_VALUE;
+        for (RobotInfo robot : robots) {
+            if (robot.getType() == UnitType.CAT) {
+                closest = Math.min(closest, loc.distanceSquaredTo(robot.getLocation()));
+            }
+        }
+        return closest;
     }
 
     /** Returns the closest cheese or enemy rat this robot can sense, or null if there is none. */

@@ -5,7 +5,9 @@ import java.util.Random;
 
 public class RobotPlayer {
     static int turnCount = 0;
-    static int ratsBuilt = 0;
+    // Only build rats with cheese above this. We start with 2500 and the Rat King eats 2 per round,
+    // so a low reserve spends its food on rats and it starves on maps with little cheese.
+    static final int CHEESE_RESERVE = 2300;
     static int detourTurns = 0; // turns left walking around an obstacle on the way to the Rat King
     static final int DETOUR_LENGTH = 5;
     static final Random rng = new Random(6147);
@@ -43,12 +45,13 @@ public class RobotPlayer {
                     }
                 }
 
-                // 3. Rat King builds up to 4 baby rats to gather cheese and fight
-                if (rc.getType() == UnitType.RAT_KING && ratsBuilt < 4) {
+                // 3. Rat King builds baby rats whenever paying for one still leaves the reserve.
+                // A rat costs 10 cheese, plus 10 more for every 4 baby rats we have alive.
+                if (rc.getType() == UnitType.RAT_KING
+                        && rc.getGlobalCheese() - rc.getCurrentRatCost() >= CHEESE_RESERVE) {
                     for (MapLocation loc : rc.getAllLocationsWithinRadiusSquared(rc.getLocation(), 8)) {
                         if (rc.canBuildRat(loc)) {
                             rc.buildRat(loc);
-                            ratsBuilt++;
                             break;
                         }
                     }

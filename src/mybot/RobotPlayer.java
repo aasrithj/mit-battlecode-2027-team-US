@@ -8,6 +8,9 @@ public class RobotPlayer {
     // Only build rats with cheese above this. We start with 2500 and the Rat King eats 2 per round,
     // so a low reserve spends its food on rats and it starves on maps with little cheese.
     static final int CHEESE_RESERVE = 2300;
+    // Below that reserve, still replace rats that cats kill until we have this many (multiple of 4).
+    // With no rats no cheese comes in, so the pool never recovers and the Rat King starves.
+    static final int MIN_RATS = 8;
     // The Rat King backs away from cats within this squared distance (25 is as far as it can see)
     static final int CAT_FLEE_RADIUS_SQUARED = 25;
     static final int VIEW = 5; // the Rat King sees 5 tiles in every direction
@@ -48,10 +51,15 @@ public class RobotPlayer {
                     }
                 }
 
-                // 3. Rat King builds baby rats whenever paying for one still leaves the reserve.
-                // A rat costs 10 cheese, plus 10 more for every 4 baby rats we have alive.
+                // 3. Rat King builds baby rats whenever paying for one still leaves the reserve,
+                // or whenever we have fewer than MIN_RATS.
+                // A rat costs 10 cheese, plus 10 more for every 4 baby rats we have alive, so the
+                // current cost also tells us roughly how many are alive.
+                int ratCost = rc.getCurrentRatCost();
+                boolean fewRats = ratCost < GameConstants.BUILD_ROBOT_BASE_COST
+                        + GameConstants.BUILD_ROBOT_COST_INCREASE * MIN_RATS / GameConstants.NUM_ROBOTS_FOR_COST_INCREASE;
                 if (rc.getType() == UnitType.RAT_KING
-                        && rc.getGlobalCheese() - rc.getCurrentRatCost() >= CHEESE_RESERVE) {
+                        && (fewRats || rc.getGlobalCheese() - ratCost >= CHEESE_RESERVE)) {
                     for (MapLocation loc : rc.getAllLocationsWithinRadiusSquared(rc.getLocation(), 8)) {
                         if (rc.canBuildRat(loc)) {
                             rc.buildRat(loc);

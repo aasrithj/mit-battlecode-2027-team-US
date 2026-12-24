@@ -13,6 +13,9 @@ public class RobotPlayer {
     static final int MIN_RATS = 8;
     // The Rat King backs away from cats within this squared distance (25 is as far as it can see)
     static final int CAT_FLEE_RADIUS_SQUARED = 25;
+
+    /** How close to a cat a trap must be for the cat's next step to be able to set it off. */
+    static final int TRAP_RADIUS_SQUARED = 2;
     static final int VIEW = 5; // the Rat King sees 5 tiles in every direction
     static int detourTurns = 0; // turns left walking around an obstacle on the way to the Rat King
     static final int DETOUR_LENGTH = 5;
@@ -49,6 +52,12 @@ public class RobotPlayer {
                             break;
                         }
                     }
+                }
+
+                // Rat King drops a cat trap if a cat is close. This uses the same action as building,
+                // so it comes first.
+                if (rc.getType() == UnitType.RAT_KING) {
+                    trapNearestCat(rc);
                 }
 
                 // 3. Rat King builds baby rats whenever paying for one still leaves the reserve,
@@ -163,6 +172,34 @@ public class RobotPlayer {
             rc.move(step);
         }
         return true;
+    }
+
+    /**
+     * Puts a cat trap (10 cheese, 100 damage, delays the cat's next step) right beside a chasing cat,
+     * on the closest tile the Rat King can reach. We can only have 10 traps down at once, so it does
+     * not spend them on cats that are still too far away to set one off.
+     */
+    static void trapNearestCat(RobotController rc) throws GameActionException {
+        if (!rc.isActionReady()) {
+            return;
+        }
+        RobotInfo[] nearby = rc.senseNearbyRobots(CAT_FLEE_RADIUS_SQUARED, Team.NEUTRAL);
+        if (closestCatDistance(nearby, rc.getLocation()) == Integer.MAX_VALUE) {
+            return;
+        }
+        MapLocation best = null;
+        int bestDist = TRAP_RADIUS_SQUARED + 1;
+        for (MapLocation loc : rc.getAllLocationsWithinRadiusSquared(rc.getLocation(),
+                GameConstants.RAT_KING_BUILD_DISTANCE_SQUARED)) {
+            int dist = closestCatDistance(nearby, loc);
+            if (dist < bestDist && rc.canPlaceCatTrap(loc)) {
+                best = loc;
+                bestDist = dist;
+            }
+        }
+        if (best != null) {
+            rc.placeCatTrap(best);
+        }
     }
 
     /** Which tiles around the Rat King can be walked on. The king is at [VIEW][VIEW]. */

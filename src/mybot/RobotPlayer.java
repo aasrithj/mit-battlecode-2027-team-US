@@ -16,7 +16,13 @@ public class RobotPlayer {
 
     /** How close to a cat a trap must be for the cat's next step to be able to set it off. */
     static final int TRAP_RADIUS_SQUARED = 2;
-    static final int VIEW = 5; // the Rat King sees 5 tiles in every direction
+    /** Cats farther away than this are out of reach: we place at most sqrt(8) away, plus sqrt(2). */
+    static final int TRAP_REACH_SQUARED = 18;
+    // How many steps ahead the Rat King plans its escape
+    static final int ESCAPE_STEPS = 8;
+    // Walkable tiles the Rat King has seen so far. Tile (x, y) is bit x + 1 of open[y + 1], so there is
+    // always an empty border around the map. Whole rows at a time are much cheaper than single tiles.
+    static final long[] open = new long[GameConstants.MAP_MAX_HEIGHT + 2];
     static int detourTurns = 0; // turns left walking around an obstacle on the way to the Rat King
     static final int DETOUR_LENGTH = 5;
     static final Random rng = new Random(6147);
@@ -37,8 +43,17 @@ public class RobotPlayer {
         while (true) {
             turnCount += 1;
             try {
-                // 1. Pick up any adjacent cheese
+                // 1. Pick up any adjacent cheese. The Rat King also remembers which tiles are walkable.
+                boolean isKing = rc.getType() == UnitType.RAT_KING;
                 for (MapInfo tile : rc.senseNearbyMapInfos()) {
+                    if (isKing) {
+                        MapLocation loc = tile.getMapLocation();
+                        if (tile.isPassable()) {
+                            open[loc.y + 1] |= 1L << (loc.x + 1);
+                        } else {
+                            open[loc.y + 1] &= ~(1L << (loc.x + 1));
+                        }
+                    }
                     if (tile.getCheeseAmount() > 0 && rc.canPickUpCheese(tile.getMapLocation())) {
                         rc.pickUpCheese(tile.getMapLocation());
                     }
@@ -143,8 +158,8 @@ public class RobotPlayer {
     }
 
     /**
-     * If a cat is within the flee radius, takes one step along the best escape route the Rat King can
-     * see. Returns false if there is no cat nearby.
+     * If a cat is within the flee radius, takes one step along the best escape route through the tiles
+     * the Rat King has seen. Returns false if there is no cat nearby.
      */
     static boolean fleeFromCats(RobotController rc) throws GameActionException {
         RobotInfo[] nearby = rc.senseNearbyRobots(CAT_FLEE_RADIUS_SQUARED, Team.NEUTRAL);
@@ -158,12 +173,11 @@ public class RobotPlayer {
 
         // First look for a route that never gets closer to the cat. If there is none we are
         // cornered, and standing still means being scratched to death, so slip past the cat instead.
-        boolean[][] open = openTilesAround(rc, nearby);
-        Direction step = firstStepOfEscape(rc, nearby, open, catDist);
+        long[] fits = placesKingFits(nearby, rc.getLocation());
+        Direction step = firstStepOfEscape(rc, nearby, fits, catDist);
         if (step == null) {
-            step = firstStepOfEscape(rc, nearby, open, 0);
+            step = firstStepOfEscape(rc, nearby, fits, 0);
         }
-        // Check again: a long search can run into the next turn, when a rat may be in the way
         if (step != null && rc.canMove(step)) {
             // Turn first, so that once the cat is gone the king keeps walking away from it
             if (step != rc.getDirection() && rc.canTurn(step)) {
@@ -184,7 +198,7 @@ public class RobotPlayer {
             return;
         }
         RobotInfo[] nearby = rc.senseNearbyRobots(CAT_FLEE_RADIUS_SQUARED, Team.NEUTRAL);
-        if (closestCatDistance(nearby, rc.getLocation()) == Integer.MAX_VALUE) {
+        if (closestCatDistance(nearby, rc.getLocation()) > TRAP_REACH_SQUARED) {
             return;
         }
         MapLocation best = null;
@@ -202,78 +216,133 @@ public class RobotPlayer {
         }
     }
 
-    /** Which tiles around the Rat King can be walked on. The king is at [VIEW][VIEW]. */
-    static boolean[][] openTilesAround(RobotController rc, RobotInfo[] nearby) throws GameActionException {
-        MapLocation me = rc.getLocation();
-        boolean[][] open = new boolean[2 * VIEW + 1][2 * VIEW + 1];
-        for (MapInfo tile : rc.senseNearbyMapInfos()) {
-            MapLocation loc = tile.getMapLocation();
-            open[loc.x - me.x + VIEW][loc.y - me.y + VIEW] = tile.isPassable();
+    /** Centres where the 3x3 Rat King fits, near enough to matter, in the same layout as open. */
+    static long[] placesKingFits(RobotInfo[] nearby, MapLocation me) {
+        int from = Math.max(1, me.y + 1 - ESCAPE_STEPS);
+        int to = Math.min(open.length - 2, me.y + 1 + ESCAPE_STEPS);
+        long[] wide = new long[open.length]; // tiles with an open tile on both sides
+        for (int y = from - 1; y <= to + 1; y++) {
+            long row = open[y];
+            for (RobotInfo robot : nearby) {
+                // A cat covers its own tile and the ones to the right, above, and diagonally between
+                int dy = y - 1 - robot.getLocation().y;
+                if (robot.getType() == UnitType.CAT && (dy == 0 || dy == 1)) {
+                    row &= ~(3L << (robot.getLocation().x + 1));
+                }
+            }
+            wide[y] = row & (row << 1) & (row >> 1);
         }
-        for (RobotInfo robot : nearby) {
-            for (MapLocation loc : robot.getType().getAllTypeLocations(robot.getLocation())) {
-                int x = loc.x - me.x + VIEW;
-                int y = loc.y - me.y + VIEW;
-                if (x >= 0 && y >= 0 && x <= 2 * VIEW && y <= 2 * VIEW) {
-                    open[x][y] = false;
+        long[] fits = new long[open.length];
+        for (int y = from; y <= to; y++) {
+            fits[y] = wide[y - 1] & wide[y] & wide[y + 1];
+        }
+        return fits;
+    }
+
+    /** The part of one row that is at least minDist (squared) from every cat. */
+    static long farFromCats(RobotInfo[] robots, int y, int minDist) {
+        long far = -1L;
+        for (RobotInfo robot : robots) {
+            if (robot.getType() == UnitType.CAT) {
+                MapLocation cat = robot.getLocation();
+                int dy = y - 1 - cat.y;
+                int missing = minDist - dy * dy;
+                if (missing > 0) {
+                    int dx = (int) Math.ceil(Math.sqrt(missing)); // closer than this is too close
+                    int low = Math.max(0, cat.x + 1 - dx + 1);
+                    int high = Math.min(63, cat.x + 1 + dx - 1);
+                    far &= ~((-1L << low) & (-1L >>> (63 - high)));
                 }
             }
         }
-        return open;
+        return far;
     }
 
     /**
-     * Breadth-first search over the places the 3x3 Rat King fits, using only places at least minDist
-     * (squared) from every cat. Returns the first step toward the place farthest from the closest
-     * cat, or null if nowhere we can reach is farther than where we are.
+     * Finds the place farthest from the closest cat that the Rat King can walk to within ESCAPE_STEPS,
+     * using only places at least minDist (squared) from every cat. Returns the first step toward it,
+     * or null if nowhere we can reach is farther than where we are.
      */
-    static Direction firstStepOfEscape(RobotController rc, RobotInfo[] cats, boolean[][] open, int minDist) {
+    static Direction firstStepOfEscape(RobotController rc, RobotInfo[] cats, long[] fits, int minDist) {
         MapLocation me = rc.getLocation();
-        int size = 2 * VIEW + 1;
-        boolean[][] seen = new boolean[size][size];
-        int[] queueX = new int[size * size];
-        int[] queueY = new int[size * size];
-        Direction[] firstStep = new Direction[size * size];
-        int head = 0;
-        int tail = 1;
-        queueX[0] = VIEW;
-        queueY[0] = VIEW;
-        seen[VIEW][VIEW] = true;
-
-        Direction best = null;
-        int bestDist = closestCatDistance(cats, me);
-        while (head < tail) {
-            for (Direction dir : directions) {
-                int x = queueX[head] + dir.dx;
-                int y = queueY[head] + dir.dy;
-                // The king covers one tile on every side, so stay one tile inside what we can see
-                if (x < 1 || y < 1 || x >= size - 1 || y >= size - 1 || seen[x][y]) {
-                    continue;
-                }
-                if (head == 0 && !rc.canMove(dir)) {
-                    continue;
-                }
-                seen[x][y] = true;
-                if (!(open[x][y] && open[x - 1][y] && open[x + 1][y] && open[x][y - 1] && open[x][y + 1]
-                        && open[x - 1][y - 1] && open[x + 1][y - 1] && open[x - 1][y + 1] && open[x + 1][y + 1])) {
-                    continue;
-                }
-                int dist = closestCatDistance(cats, me.translate(x - VIEW, y - VIEW));
-                if (dist < minDist) {
-                    continue;
-                }
-                firstStep[tail] = head == 0 ? dir : firstStep[head];
-                queueX[tail] = x;
-                queueY[tail] = y;
-                if (dist > bestDist) {
-                    best = firstStep[tail];
-                    bestDist = dist;
-                }
-                tail++;
-            }
-            head++;
+        int from = Math.max(1, me.y + 1 - ESCAPE_STEPS);
+        int to = Math.min(open.length - 2, me.y + 1 + ESCAPE_STEPS);
+        long[] allowed = new long[open.length];
+        for (int y = from; y <= to; y++) {
+            allowed[y] = minDist == 0 ? fits[y] : fits[y] & farFromCats(cats, y, minDist);
         }
-        return best;
+
+        // reached[n] holds every place we can be after at most n steps
+        long[][] reached = new long[ESCAPE_STEPS + 1][];
+        long[] now = new long[open.length];
+        for (Direction dir : directions) {
+            if (rc.canMove(dir)) {
+                now[me.y + 1 + dir.dy] |= 1L << (me.x + 1 + dir.dx);
+            }
+        }
+        for (int y = me.y; y <= me.y + 2; y++) {
+            now[y] &= allowed[y];
+        }
+        reached[1] = now;
+        int steps = 1;
+        while (steps < ESCAPE_STEPS) {
+            long[] before = reached[steps];
+            now = new long[open.length];
+            boolean grew = false;
+            int top = Math.min(to, me.y + 2 + steps);
+            for (int y = Math.max(from, me.y - steps); y <= top; y++) {
+                long row = before[y - 1] | before[y] | before[y + 1];
+                now[y] = (row | (row << 1) | (row >> 1)) & allowed[y];
+                grew |= now[y] != before[y];
+            }
+            if (!grew) {
+                break;
+            }
+            steps++;
+            reached[steps] = now;
+        }
+
+        // The farthest place in each row is nearly always one of its two ends, so only check those
+        long[] all = reached[steps];
+        int bestDist = closestCatDistance(cats, me);
+        int x = 0;
+        int y = 0;
+        int bottom = Math.max(from, me.y + 1 - steps);
+        for (int row = Math.min(to, me.y + 1 + steps); row >= bottom; row--) {
+            if (all[row] != 0) {
+                int left = Long.numberOfTrailingZeros(all[row]);
+                int right = 63 - Long.numberOfLeadingZeros(all[row]);
+                int dist = closestCatDistance(cats, new MapLocation(left - 1, row - 1));
+                if (dist > bestDist) {
+                    bestDist = dist;
+                    x = left;
+                    y = row;
+                }
+                dist = closestCatDistance(cats, new MapLocation(right - 1, row - 1));
+                if (dist > bestDist) {
+                    bestDist = dist;
+                    x = right;
+                    y = row;
+                }
+            }
+        }
+        if (x == 0) {
+            return null;
+        }
+
+        // Walk back from that place to find out which first step leads there
+        while (steps > 1) {
+            steps--;
+            long[] before = reached[steps];
+            if ((before[y] >> x & 1) != 0) {
+                continue; // we can already be here one step earlier
+            }
+            long around = 7L << (x - 1);
+            int fromY = (before[y] & around) != 0 ? y : (before[y - 1] & around) != 0 ? y - 1 : y + 1;
+            x = Long.numberOfTrailingZeros(before[fromY] & around);
+            y = fromY;
+        }
+        return me.directionTo(new MapLocation(x - 1, y - 1));
     }
 
     /**

@@ -97,7 +97,7 @@ public class RobotPlayer {
                 }
 
                 // 4. Baby rats carrying cheese head for our Rat King and hand it over.
-                // Otherwise they turn toward the closest cheese or enemy they can sense.
+                // Otherwise they turn toward the closest cheese or enemy they can sense, or maybe a cat.
                 // The Rat King wanders as before, unless a cat is close: then it backs away.
                 boolean delivering = rc.getType() == UnitType.BABY_RAT && rc.getRawCheese() > 0;
                 MapLocation target = null;
@@ -126,7 +126,9 @@ public class RobotPlayer {
                 }
 
                 // Then step forward, or turn at random if something is in the way
-                if (rc.getType() == UnitType.RAT_KING && fleeFromCats(rc)) {
+                if (rc.getType() == UnitType.BABY_RAT && makeWayForKing(rc)) {
+                    // The Rat King needs the space around it to escape
+                } else if (rc.getType() == UnitType.RAT_KING && fleeFromCats(rc)) {
                     // A cat is close, so the king has already done its movement for this turn
                 } else if (rc.getType() == UnitType.BABY_RAT && (delivering || target == null)
                         && digAhead(rc)) {
@@ -150,6 +152,9 @@ public class RobotPlayer {
                 if (rc.getType() == UnitType.RAT_KING) {
                     rc.writeSharedArray(0, rc.getLocation().x);
                     rc.writeSharedArray(1, rc.getLocation().y);
+                    RobotInfo[] nearby = rc.senseNearbyRobots(CAT_FLEE_RADIUS_SQUARED, Team.NEUTRAL);
+                    boolean catClose = closestCatDistance(nearby, rc.getLocation()) != Integer.MAX_VALUE;
+                    rc.writeSharedArray(2, catClose ? 1 : 0);
                 }
             } catch (GameActionException e) {
                 e.printStackTrace();
@@ -188,6 +193,26 @@ public class RobotPlayer {
                 rc.turn(step);
             }
             rc.move(step);
+        }
+        return true;
+    }
+
+    /**
+     * While a cat is close to the Rat King, rats standing right next to it step away, because it cannot
+     * move through them. Returns false if we are not in the way.
+     */
+    static boolean makeWayForKing(RobotController rc) throws GameActionException {
+        MapLocation king = new MapLocation(rc.readSharedArray(0), rc.readSharedArray(1));
+        MapLocation me = rc.getLocation();
+        if (rc.readSharedArray(2) == 0 || me.distanceSquaredTo(king) > 8) {
+            return false;
+        }
+        Direction away = king.directionTo(me);
+        for (Direction dir : new Direction[] {away, away.rotateLeft(), away.rotateRight()}) {
+            if (rc.canMove(dir)) {
+                rc.move(dir);
+                break;
+            }
         }
         return true;
     }
@@ -394,7 +419,7 @@ public class RobotPlayer {
         return closest;
     }
 
-    /** Returns the closest cheese or enemy rat this robot can sense, or null if there is none. */
+    /** Returns the closest cheese or enemy rat this robot can sense, else maybe a cat, else null. */
     static MapLocation findTarget(RobotController rc) throws GameActionException {
         MapLocation me = rc.getLocation();
         MapLocation best = null;
@@ -413,6 +438,15 @@ public class RobotPlayer {
             if (dist < bestDist) {
                 best = robot.getLocation();
                 bestDist = dist;
+            }
+        }
+        // With nothing better to do, go and bite a cat, but only while the king is at its reserve.
+        // Hunters often die, and below the reserve the king needs every rat to bring cheese home.
+        if (best == null && rc.getGlobalCheese() >= CHEESE_RESERVE) {
+            for (RobotInfo robot : rc.senseNearbyRobots(-1, Team.NEUTRAL)) {
+                if (robot.getType() == UnitType.CAT) {
+                    best = robot.getLocation();
+                }
             }
         }
         return best;

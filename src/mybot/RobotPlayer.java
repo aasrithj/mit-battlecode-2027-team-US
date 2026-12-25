@@ -75,6 +75,10 @@ public class RobotPlayer {
                     trapNearestCat(rc);
                 }
 
+                // Bite any cat we can reach. Damage to cats is worth more points than cheese, and unlike
+                // biting enemy rats it does not break the cooperation between the teams.
+                biteCat(rc);
+
                 // 3. Rat King builds baby rats whenever paying for one still leaves the reserve,
                 // or whenever we have fewer than MIN_RATS.
                 // A rat costs 10 cheese, plus 10 more for every 4 baby rats we have alive, so the
@@ -186,6 +190,23 @@ public class RobotPlayer {
             rc.move(step);
         }
         return true;
+    }
+
+    /** Bites a cat if one is in reach. A cat covers four tiles and any of them will do. */
+    static void biteCat(RobotController rc) throws GameActionException {
+        if (!rc.isActionReady()) {
+            return;
+        }
+        for (RobotInfo robot : rc.senseNearbyRobots(CAT_FLEE_RADIUS_SQUARED, Team.NEUTRAL)) {
+            if (robot.getType() == UnitType.CAT) {
+                for (MapLocation loc : robot.getType().getAllTypeLocations(robot.getLocation())) {
+                    if (rc.canAttack(loc)) {
+                        rc.attack(loc);
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     /**

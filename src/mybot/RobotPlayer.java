@@ -8,6 +8,13 @@ public class RobotPlayer {
     // Only build rats with cheese above this. We start with 2500 and the Rat King eats 2 per round,
     // so a low reserve spends its food on rats and it starves on maps with little cheese.
     static final int CHEESE_RESERVE = 2300;
+    // Once our rats bring home at least as much as the Rat King eats, it does not need to live off
+    // that reserve, so more of the cheese can go into rats and hunting.
+    static final int FED_CHEESE_RESERVE = 1000;
+    // Too early on, a lucky start looks like a good income, and spending the reserve starves the king
+    static final int FED_CHECK_ROUND = 500;
+    static int cheeseBroughtHome = 0; // only the Rat King keeps track of these two
+    static int lastCheese = Integer.MAX_VALUE;
     // Below that reserve, still replace rats that cats kill until we have this many (multiple of 4).
     // With no rats no cheese comes in, so the pool never recovers and the Rat King starves.
     static final int MIN_RATS = 8;
@@ -59,6 +66,16 @@ public class RobotPlayer {
                     }
                 }
 
+                // The Rat King works out how much cheese to keep and shares it with the rats
+                if (isKing) {
+                    cheeseBroughtHome += Math.max(0, rc.getGlobalCheese() - lastCheese);
+                    lastCheese = rc.getGlobalCheese();
+                    boolean fed = rc.getRoundNum() >= FED_CHECK_ROUND
+                            && cheeseBroughtHome >= GameConstants.RAT_KING_CHEESE_CONSUMPTION * rc.getRoundNum();
+                    rc.writeSharedArray(3, fed ? 1 : 0);
+                }
+                int reserve = rc.readSharedArray(3) == 1 ? FED_CHEESE_RESERVE : CHEESE_RESERVE;
+
                 // 2. Attack any nearby enemy rats or enemy Rat King
                 for (RobotInfo robot : rc.senseNearbyRobots()) {
                     if (robot.getTeam() != rc.getTeam() && robot.getTeam() != Team.NEUTRAL) {
@@ -87,7 +104,7 @@ public class RobotPlayer {
                 boolean fewRats = ratCost < GameConstants.BUILD_ROBOT_BASE_COST
                         + GameConstants.BUILD_ROBOT_COST_INCREASE * MIN_RATS / GameConstants.NUM_ROBOTS_FOR_COST_INCREASE;
                 if (rc.getType() == UnitType.RAT_KING
-                        && (fewRats || rc.getGlobalCheese() - ratCost >= CHEESE_RESERVE)) {
+                        && (fewRats || rc.getGlobalCheese() - ratCost >= reserve)) {
                     for (MapLocation loc : rc.getAllLocationsWithinRadiusSquared(rc.getLocation(), 8)) {
                         if (rc.canBuildRat(loc)) {
                             rc.buildRat(loc);
@@ -111,7 +128,7 @@ public class RobotPlayer {
                         detourTurns--;
                     }
                 } else if (rc.getType() == UnitType.BABY_RAT) {
-                    target = findTarget(rc);
+                    target = findTarget(rc, reserve);
                 }
 
                 if (target != null) {
@@ -286,19 +303,17 @@ public class RobotPlayer {
     }
 
     /** The part of one row that is at least minDist (squared) from every cat. */
-    static long farFromCats(RobotInfo[] robots, int y, int minDist) {
+    static long farFromCats(RobotInfo[] cats, int y, int minDist) {
         long far = -1L;
-        for (RobotInfo robot : robots) {
-            if (robot.getType() == UnitType.CAT) {
-                MapLocation cat = robot.getLocation();
-                int dy = y - 1 - cat.y;
-                int missing = minDist - dy * dy;
-                if (missing > 0) {
-                    int dx = (int) Math.ceil(Math.sqrt(missing)); // closer than this is too close
-                    int low = Math.max(0, cat.x + 1 - dx + 1);
-                    int high = Math.min(63, cat.x + 1 + dx - 1);
-                    far &= ~((-1L << low) & (-1L >>> (63 - high)));
-                }
+        for (RobotInfo robot : cats) {
+            MapLocation cat = robot.getLocation();
+            int dy = y - 1 - cat.y;
+            int missing = minDist - dy * dy;
+            if (missing > 0) {
+                int dx = (int) Math.ceil(Math.sqrt(missing)); // closer than this is too close
+                int low = Math.max(0, cat.x + 1 - dx + 1);
+                int high = Math.min(63, cat.x + 1 + dx - 1);
+                far &= ~((-1L << low) & (-1L >>> (63 - high)));
             }
         }
         return far;
@@ -315,7 +330,7 @@ public class RobotPlayer {
         int to = Math.min(open.length - 2, me.y + 1 + ESCAPE_STEPS);
         long[] allowed = new long[open.length];
         for (int y = from; y <= to; y++) {
-            allowed[y] = minDist == 0 ? fits[y] : fits[y] & farFromCats(cats, y, minDist);
+            allowed[y] = minDist == 0 || fits[y] == 0 ? fits[y] : fits[y] & farFromCats(cats, y, minDist);
         }
 
         // reached[n] holds every place we can be after at most n steps
@@ -408,19 +423,20 @@ public class RobotPlayer {
         return true;
     }
 
-    /** Squared distance from loc to the closest cat in robots, or Integer.MAX_VALUE if there is none. */
-    static int closestCatDistance(RobotInfo[] robots, MapLocation loc) {
+    /** Squared distance from loc to the closest of these cats, or Integer.MAX_VALUE if there is none. */
+    static int closestCatDistance(RobotInfo[] cats, MapLocation loc) {
         int closest = Integer.MAX_VALUE;
-        for (RobotInfo robot : robots) {
-            if (robot.getType() == UnitType.CAT) {
-                closest = Math.min(closest, loc.distanceSquaredTo(robot.getLocation()));
+        for (RobotInfo robot : cats) {
+            int dist = loc.distanceSquaredTo(robot.getLocation());
+            if (dist < closest) {
+                closest = dist;
             }
         }
         return closest;
     }
 
     /** Returns the closest cheese or enemy rat this robot can sense, else maybe a cat, else null. */
-    static MapLocation findTarget(RobotController rc) throws GameActionException {
+    static MapLocation findTarget(RobotController rc, int reserve) throws GameActionException {
         MapLocation me = rc.getLocation();
         MapLocation best = null;
         int bestDist = Integer.MAX_VALUE;
@@ -442,7 +458,7 @@ public class RobotPlayer {
         }
         // With nothing better to do, go and bite a cat, but only while the king is at its reserve.
         // Hunters often die, and below the reserve the king needs every rat to bring cheese home.
-        if (best == null && rc.getGlobalCheese() >= CHEESE_RESERVE) {
+        if (best == null && rc.getGlobalCheese() >= reserve) {
             for (RobotInfo robot : rc.senseNearbyRobots(-1, Team.NEUTRAL)) {
                 if (robot.getType() == UnitType.CAT) {
                     best = robot.getLocation();

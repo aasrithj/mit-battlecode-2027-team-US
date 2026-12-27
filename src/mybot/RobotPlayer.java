@@ -8,12 +8,17 @@ public class RobotPlayer {
     // Only build rats with cheese above this. We start with 2500 and the Rat King eats 2 per round,
     // so a low reserve spends its food on rats and it starves on maps with little cheese.
     static final int CHEESE_RESERVE = 2300;
-    // Once our rats bring home at least as much as the Rat King eats, it does not need to live off
-    // that reserve, so more of the cheese can go into rats and hunting.
-    static final int FED_CHEESE_RESERVE = 1000;
+    // While our rats bring home at least as much as the Rat King eats, it does not need to live off
+    // that reserve, so more of the cheese can go into rats and hunting. Only the last RECENT_ROUNDS
+    // count: if deliveries dry up, the king has to start saving again. It cannot save much by then,
+    // so this has to be enough to live on: with 1000 it still starved near the end of the game.
+    static final int FED_CHEESE_RESERVE = 1500;
     // Too early on, a lucky start looks like a good income, and spending the reserve starves the king
     static final int FED_CHECK_ROUND = 500;
-    static int cheeseBroughtHome = 0; // only the Rat King keeps track of these two
+    static final int RECENT_ROUNDS = 200;
+    // Only the Rat King keeps track of these three
+    static final int[] broughtHome = new int[RECENT_ROUNDS]; // per round, reusing the oldest slot
+    static int recentlyBroughtHome = 0; // the sum of broughtHome
     static int lastCheese = Integer.MAX_VALUE;
     // Below that reserve, still replace rats that cats kill until we have this many (multiple of 4).
     // With no rats no cheese comes in, so the pool never recovers and the Rat King starves.
@@ -68,10 +73,13 @@ public class RobotPlayer {
 
                 // The Rat King works out how much cheese to keep and shares it with the rats
                 if (isKing) {
-                    cheeseBroughtHome += Math.max(0, rc.getGlobalCheese() - lastCheese);
+                    int gained = Math.max(0, rc.getGlobalCheese() - lastCheese);
                     lastCheese = rc.getGlobalCheese();
+                    int slot = rc.getRoundNum() % RECENT_ROUNDS;
+                    recentlyBroughtHome += gained - broughtHome[slot];
+                    broughtHome[slot] = gained;
                     boolean fed = rc.getRoundNum() >= FED_CHECK_ROUND
-                            && cheeseBroughtHome >= GameConstants.RAT_KING_CHEESE_CONSUMPTION * rc.getRoundNum();
+                            && recentlyBroughtHome >= GameConstants.RAT_KING_CHEESE_CONSUMPTION * RECENT_ROUNDS;
                     rc.writeSharedArray(3, fed ? 1 : 0);
                 }
                 int reserve = rc.readSharedArray(3) == 1 ? FED_CHEESE_RESERVE : CHEESE_RESERVE;

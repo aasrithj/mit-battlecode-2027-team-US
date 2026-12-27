@@ -37,6 +37,14 @@ public class RobotPlayer {
     static final long[] open = new long[GameConstants.MAP_MAX_HEIGHT + 2];
     static int detourTurns = 0; // turns left walking around an obstacle on the way to the Rat King
     static final int DETOUR_LENGTH = 5;
+    // Loaded rats try to stay this many tiles away from enemy rats and the enemy Rat King
+    static final int ENEMY_RAT_SPACE = 4;
+    static final int ENEMY_KING_SPACE = 6;
+    // Rats only see what is in front of them, so remember the closest enemy for this many rounds
+    static final int ENEMY_MEMORY = 3;
+    static MapLocation lastEnemy = null;
+    static int lastEnemySpace = 0;
+    static int lastEnemyRound = 0;
     static final Random rng = new Random(6147);
 
     static final Direction[] directions = {
@@ -139,7 +147,10 @@ public class RobotPlayer {
                     target = findTarget(rc, reserve);
                 }
 
-                if (target != null) {
+                // Loaded rats go around enemies: dying costs us the rat and the cheese
+                boolean avoiding = delivering && avoidEnemies(rc, target);
+
+                if (target != null && !avoiding) {
                     Direction toTarget = rc.getLocation().directionTo(target);
                     if (toTarget != rc.getDirection() && rc.canTurn(toTarget)) {
                         rc.turn(toTarget);
@@ -151,7 +162,9 @@ public class RobotPlayer {
                 }
 
                 // Then step forward, or turn at random if something is in the way
-                if (rc.getType() == UnitType.BABY_RAT && makeWayForKing(rc)) {
+                if (avoiding) {
+                    // Already moved, or waiting to move, around an enemy
+                } else if (rc.getType() == UnitType.BABY_RAT && makeWayForKing(rc)) {
                     // The Rat King needs the space around it to escape
                 } else if (rc.getType() == UnitType.RAT_KING && fleeFromCats(rc)) {
                     // A cat is close, so the king has already done its movement for this turn
@@ -239,6 +252,54 @@ public class RobotPlayer {
                 break;
             }
         }
+        return true;
+    }
+
+    /**
+     * Steps toward home (the Rat King) while keeping away from enemies. Every tile an enemy is too close
+     * counts like three extra tiles of walking. Returns false if no enemy is near our way.
+     */
+    static boolean avoidEnemies(RobotController rc, MapLocation home) throws GameActionException {
+        MapLocation me = rc.getLocation();
+        RobotInfo[] enemies = rc.senseNearbyRobots(-1, rc.getTeam().opponent());
+        int closest = Integer.MAX_VALUE;
+        for (RobotInfo enemy : enemies) {
+            int dist = me.distanceSquaredTo(enemy.getLocation());
+            if (dist < closest) {
+                closest = dist;
+                lastEnemy = enemy.getLocation();
+                lastEnemySpace = enemy.getType() == UnitType.RAT_KING ? ENEMY_KING_SPACE : ENEMY_RAT_SPACE;
+                lastEnemyRound = rc.getRoundNum();
+            }
+        }
+        if (lastEnemy == null || rc.getRoundNum() - lastEnemyRound > ENEMY_MEMORY || home == null
+                || me.distanceSquaredTo(home) <= GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED
+                || Math.sqrt(me.distanceSquaredTo(lastEnemy)) > lastEnemySpace + 1) {
+            return false;
+        }
+        if (!rc.isMovementReady()) {
+            return true;
+        }
+        Direction best = null;
+        double bestCost = Double.MAX_VALUE;
+        for (Direction dir : directions) {
+            if (rc.canMove(dir)) {
+                MapLocation next = me.add(dir);
+                double cost = Math.sqrt(next.distanceSquaredTo(home)) + 3 * Math.max(0,
+                        lastEnemySpace - Math.sqrt(next.distanceSquaredTo(lastEnemy)));
+                if (cost < bestCost) {
+                    best = dir;
+                    bestCost = cost;
+                }
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        if (best != rc.getDirection() && rc.canTurn(best)) {
+            rc.turn(best); // walking forward is faster than sideways
+        }
+        rc.move(best);
         return true;
     }
 

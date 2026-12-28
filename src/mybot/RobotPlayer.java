@@ -112,6 +112,11 @@ public class RobotPlayer {
                 // biting enemy rats it does not break the cooperation between the teams.
                 biteCat(rc);
 
+                // A Rat King shut in by dirt has nowhere to build a rat, so he digs an opening first
+                if (rc.getType() == UnitType.RAT_KING && isShutIn(rc)) {
+                    digOut(rc);
+                }
+
                 // 3. Rat King builds baby rats whenever paying for one still leaves the reserve,
                 // or whenever we have fewer than MIN_RATS.
                 // A rat costs 10 cheese, plus 10 more for every 4 baby rats we have alive, so the
@@ -535,5 +540,30 @@ public class RobotPlayer {
             }
         }
         return best;
+    }
+
+    /**
+     * True when every tile a Rat King could build on is a wall, dirt or off the map. Tiles that are only
+     * taken by a rat or a cat count as open, because they free up again.
+     */
+    static boolean isShutIn(RobotController rc) throws GameActionException {
+        MapLocation here = rc.getLocation();
+        for (MapLocation loc : rc.getAllLocationsWithinRadiusSquared(here, GameConstants.BUILD_ROBOT_RADIUS_SQUARED)) {
+            // The 9 tiles within distance squared 2 are the Rat King himself
+            if (here.distanceSquaredTo(loc) > 2 && rc.sensePassability(loc)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Digs out one dirt tile next to the Rat King, which gives him a place to build. */
+    static void digOut(RobotController rc) throws GameActionException {
+        for (MapLocation loc : rc.getAllLocationsWithinRadiusSquared(rc.getLocation(), GameConstants.BUILD_ROBOT_RADIUS_SQUARED)) {
+            if (rc.canRemoveDirt(loc)) {
+                rc.removeDirt(loc);
+                return;
+            }
+        }
     }
 }

@@ -2,3 +2,5 @@ build/
 .gradle/
 
 client/
+
+.DS_Store

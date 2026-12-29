@@ -32,6 +32,11 @@ public class RobotPlayer {
     static final int TRAP_REACH_SQUARED = 18;
     // How many steps ahead the Rat King plans its escape
     static final int ESCAPE_STEPS = 8;
+    // Fewer places to go than this is a dead end. If only our own rats block the other ways, the Rat King
+    // waits up to this many rounds for them to move instead of stepping into it: a cat can shut him in.
+    static final int MIN_ROOM = 8;
+    static final int MAX_WAIT = 8;
+    static int waited = 0;
     // Walkable tiles the Rat King has seen so far. Tile (x, y) is bit x + 1 of open[y + 1], so there is
     // always an empty border around the map. Whole rows at a time are much cheaper than single tiles.
     static final long[] open = new long[GameConstants.MAP_MAX_HEIGHT + 2];
@@ -45,6 +50,28 @@ public class RobotPlayer {
     static MapLocation lastEnemy = null;
     static int lastEnemySpace = 0;
     static int lastEnemyRound = 0;
+    // Loaded rats also stay this far from cats: a cat kills any rat it lands on, however healthy
+    static final int CAT_SPACE = 5;
+    static MapLocation lastCat = null; // the closest of the four tiles it covers
+    static int lastCatRound = 0;
+    // Walls this rat has seen, stored like open above
+    static final long[] walls = new long[GameConstants.MAP_MAX_HEIGHT + 2];
+    // A loaded rat that has not come closer to the Rat King for this many moves follows the wall instead
+    static final int STUCK_MOVES = 8;
+    // It gives up after this many moves, or it could circle a free-standing block forever
+    static final int WALL_MOVE_LIMIT = 60;
+    // Where it was closest to home since it picked up its cheese. This is a place and not a distance,
+    // because the Rat King moves.
+    static MapLocation closestAt = null;
+    // The way that looks shorter can be the wrong one, so it turns around after this many moves
+    static final int FIRST_WAY_MOVES = 10;
+    static int stuckMoves = 0;
+    static MapLocation followed = null; // the wall tile it is keeping beside it, or null if not following
+    static int wallMoves = 0;
+    static int blockedMoves = 0; // how long another robot has been in the way
+    static boolean turnLeft = true; // which way around it goes
+    static boolean turnedBack = false; // it is already trying the second way
+    static boolean otherWay = false; // the last way it tried did not work out
     static final Random rng = new Random(6147);
 
     static final Direction[] directions = {
@@ -73,6 +100,9 @@ public class RobotPlayer {
                         } else {
                             open[loc.y + 1] &= ~(1L << (loc.x + 1));
                         }
+                    } else if (tile.isWall()) {
+                        MapLocation loc = tile.getMapLocation();
+                        walls[loc.y + 1] |= 1L << (loc.x + 1);
                     }
                     if (tile.getCheeseAmount() > 0 && rc.canPickUpCheese(tile.getMapLocation())) {
                         rc.pickUpCheese(tile.getMapLocation());
@@ -139,8 +169,9 @@ public class RobotPlayer {
                 // The Rat King wanders as before, unless a cat is close: then it backs away.
                 boolean delivering = rc.getType() == UnitType.BABY_RAT && rc.getRawCheese() > 0;
                 MapLocation target = null;
+                MapLocation king = null;
                 if (delivering) {
-                    MapLocation king = new MapLocation(rc.readSharedArray(0), rc.readSharedArray(1));
+                    king = new MapLocation(rc.readSharedArray(0), rc.readSharedArray(1));
                     boolean inRange = rc.getLocation().distanceSquaredTo(king)
                             <= GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED;
                     if (inRange || detourTurns == 0) {
@@ -152,10 +183,20 @@ public class RobotPlayer {
                     target = findTarget(rc, reserve);
                 }
 
-                // Loaded rats go around enemies: dying costs us the rat and the cheese
+                // Loaded rats go around enemies and cats: dying costs us the rat and the cheese
                 boolean avoiding = delivering && avoidEnemies(rc, target);
 
-                if (target != null && !avoiding) {
+                // They also need a way around when a wall is between them and the king
+                boolean following = false;
+                if (!delivering) {
+                    closestAt = null;
+                    followed = null;
+                    otherWay = false;
+                } else if (!avoiding) {
+                    following = followWall(rc, king);
+                }
+
+                if (target != null && !avoiding && !following) {
                     Direction toTarget = rc.getLocation().directionTo(target);
                     if (toTarget != rc.getDirection() && rc.canTurn(toTarget)) {
                         rc.turn(toTarget);
@@ -167,8 +208,8 @@ public class RobotPlayer {
                 }
 
                 // Then step forward, or turn at random if something is in the way
-                if (avoiding) {
-                    // Already moved, or waiting to move, around an enemy
+                if (avoiding || following) {
+                    // Already moved, or waiting to move, around an enemy or along a wall
                 } else if (rc.getType() == UnitType.BABY_RAT && makeWayForKing(rc)) {
                     // The Rat King needs the space around it to escape
                 } else if (rc.getType() == UnitType.RAT_KING && fleeFromCats(rc)) {
@@ -230,6 +271,12 @@ public class RobotPlayer {
         if (step == null) {
             step = firstStepOfEscape(rc, nearby, fits, 0);
         }
+        if (step != null && waited < MAX_WAIT && isDeadEnd(fits, rc.getLocation(), step)
+                && ratsBlockTheWay(rc, fits)) {
+            waited++;
+            return true;
+        }
+        waited = 0;
         if (step != null && rc.canMove(step)) {
             // Turn first, so that once the cat is gone the king keeps walking away from it
             if (step != rc.getDirection() && rc.canTurn(step)) {
@@ -261,8 +308,8 @@ public class RobotPlayer {
     }
 
     /**
-     * Steps toward home (the Rat King) while keeping away from enemies. Every tile an enemy is too close
-     * counts like three extra tiles of walking. Returns false if no enemy is near our way.
+     * Steps toward home (the Rat King) while keeping away from enemies and cats. Every tile one of them is
+     * too close counts like three extra tiles of walking. Returns false if none of them is near our way.
      */
     static boolean avoidEnemies(RobotController rc, MapLocation home) throws GameActionException {
         MapLocation me = rc.getLocation();
@@ -277,9 +324,27 @@ public class RobotPlayer {
                 lastEnemyRound = rc.getRoundNum();
             }
         }
-        if (lastEnemy == null || rc.getRoundNum() - lastEnemyRound > ENEMY_MEMORY || home == null
-                || me.distanceSquaredTo(home) <= GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED
-                || Math.sqrt(me.distanceSquaredTo(lastEnemy)) > lastEnemySpace + 1) {
+        closest = Integer.MAX_VALUE;
+        for (RobotInfo robot : rc.senseNearbyRobots(-1, Team.NEUTRAL)) {
+            if (robot.getType() == UnitType.CAT) {
+                for (MapLocation loc : robot.getType().getAllTypeLocations(robot.getLocation())) {
+                    int dist = me.distanceSquaredTo(loc);
+                    if (dist < closest) {
+                        closest = dist;
+                        lastCat = loc;
+                        lastCatRound = rc.getRoundNum();
+                    }
+                }
+            }
+        }
+        if (home == null || me.distanceSquaredTo(home) <= GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED) {
+            return false;
+        }
+        boolean enemyClose = lastEnemy != null && rc.getRoundNum() - lastEnemyRound <= ENEMY_MEMORY
+                && tooClose(me, lastEnemy, lastEnemySpace + 1) >= 0;
+        boolean catClose = lastCat != null && rc.getRoundNum() - lastCatRound <= ENEMY_MEMORY
+                && tooClose(me, lastCat, CAT_SPACE + 1) >= 0;
+        if (!enemyClose && !catClose) {
             return false;
         }
         if (!rc.isMovementReady()) {
@@ -290,8 +355,13 @@ public class RobotPlayer {
         for (Direction dir : directions) {
             if (rc.canMove(dir)) {
                 MapLocation next = me.add(dir);
-                double cost = Math.sqrt(next.distanceSquaredTo(home)) + 3 * Math.max(0,
-                        lastEnemySpace - Math.sqrt(next.distanceSquaredTo(lastEnemy)));
+                double cost = Math.sqrt(next.distanceSquaredTo(home));
+                if (enemyClose) {
+                    cost += 3 * Math.max(0, tooClose(next, lastEnemy, lastEnemySpace));
+                }
+                if (catClose) {
+                    cost += 3 * Math.max(0, tooClose(next, lastCat, CAT_SPACE));
+                }
                 if (cost < bestCost) {
                     best = dir;
                     bestCost = cost;
@@ -306,6 +376,160 @@ public class RobotPlayer {
         }
         rc.move(best);
         return true;
+    }
+
+    /**
+     * Follows the wall between a stuck loaded rat and home, until it is closer to home than the place where
+     * it got stuck. Returns false if the rat should walk straight home as usual.
+     */
+    static boolean followWall(RobotController rc, MapLocation home) throws GameActionException {
+        MapLocation me = rc.getLocation();
+        int dist = me.distanceSquaredTo(home);
+        if (closestAt == null || dist < closestAt.distanceSquaredTo(home)
+                || dist <= GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED) {
+            closestAt = me;
+            stuckMoves = 0;
+            followed = null;
+            return false;
+        }
+        if (rc.readSharedArray(2) == 1 && dist <= CAT_FLEE_RADIUS_SQUARED) {
+            return false; // a cat is after the Rat King, so making way for him comes first
+        }
+        if (!rc.isMovementReady()) {
+            return followed != null;
+        }
+        stuckMoves++;
+        if (followed == null) {
+            MapLocation ahead = me.add(me.directionTo(home));
+            if (stuckMoves < STUCK_MOVES || !isWall(ahead)) {
+                return false;
+            }
+            followed = ahead;
+            wallMoves = 0;
+            blockedMoves = 0;
+            turnedBack = false;
+            if (otherWay) {
+                turnLeft = !turnLeft;
+                otherWay = false;
+            } else {
+                // Start the way that leads closer to home
+                Direction left = me.directionTo(ahead);
+                Direction right = left;
+                for (int i = 0; i < 7 && isWall(me.add(left)); i++) {
+                    left = left.rotateLeft();
+                }
+                for (int i = 0; i < 7 && isWall(me.add(right)); i++) {
+                    right = right.rotateRight();
+                }
+                turnLeft = me.add(left).distanceSquaredTo(home) <= me.add(right).distanceSquaredTo(home);
+            }
+        }
+        if (me.distanceSquaredTo(followed) > 2 || me.equals(followed)) {
+            // It had to step away from the wall, so walk back to it first. The tile it was following can
+            // also have been another robot in the way, and then it may now be standing there itself.
+            followed = null;
+            return false;
+        }
+        wallMoves++;
+        if (wallMoves > WALL_MOVE_LIMIT) {
+            return giveUpWall();
+        }
+        if (wallMoves > FIRST_WAY_MOVES && !turnedBack) {
+            turnedBack = true;
+            turnLeft = !turnLeft;
+        }
+
+        // Starting from the wall, turn until a tile is free. Dirt counts as free because we can dig it.
+        Direction dir = me.directionTo(followed);
+        MapLocation wall = followed;
+        for (int i = 0; i < 8; i++) {
+            MapLocation next = me.add(dir);
+            if (!rc.onTheMap(next)) {
+                // Going around the whole map takes too long, so try the other way once
+                if (turnedBack) {
+                    return giveUpWall();
+                }
+                turnedBack = true;
+                turnLeft = !turnLeft;
+                return true;
+            }
+            boolean waitedLongEnough = blockedMoves >= 3 && rc.canSenseLocation(next)
+                    && rc.senseRobotAtLocation(next) != null;
+            if (!isWall(next) && !waitedLongEnough) {
+                break;
+            }
+            wall = next;
+            dir = turnLeft ? dir.rotateLeft() : dir.rotateRight();
+        }
+        if (dir != rc.getDirection() && rc.canTurn(dir)) {
+            rc.turn(dir);
+        }
+        if (rc.canMove(dir)) {
+            rc.move(dir);
+            followed = wall;
+            blockedMoves = 0;
+        } else if (rc.getDirection() != dir || !digAhead(rc)) {
+            blockedMoves++;
+        }
+        return true;
+    }
+
+    /** Stops following the wall. The rat walks the old way for a while, then tries the other way around. */
+    static boolean giveUpWall() {
+        followed = null;
+        stuckMoves = -WALL_MOVE_LIMIT / 2;
+        otherWay = true;
+        return false;
+    }
+
+    /** True if this rat has seen a wall at loc. */
+    static boolean isWall(MapLocation loc) {
+        return (walls[loc.y + 1] >> (loc.x + 1) & 1) != 0;
+    }
+
+    /** How many tiles loc is inside the given space around a danger. Negative means it is outside. */
+    static double tooClose(MapLocation loc, MapLocation danger, int space) {
+        return space - Math.sqrt(loc.distanceSquaredTo(danger));
+    }
+
+    /** True if a step this way leads to a place with no way out except back through where we are now. */
+    static boolean isDeadEnd(long[] fits, MapLocation me, Direction step) {
+        int middle = me.y + 1;
+        long here = 1L << (me.x + 1);
+        long[] now = new long[fits.length];
+        now[middle + step.dy] = 1L << (me.x + 1 + step.dx);
+        int places = 1;
+        for (int steps = 1; steps < ESCAPE_STEPS; steps++) {
+            long[] before = now;
+            now = new long[fits.length];
+            int count = 0;
+            int top = Math.min(fits.length - 2, middle + 1 + steps);
+            for (int y = Math.max(1, middle - 1 - steps); y <= top; y++) {
+                long row = before[y - 1] | before[y] | before[y + 1];
+                row = (row | (row << 1) | (row >> 1)) & fits[y];
+                now[y] = y == middle ? row & ~here : row;
+                count += Long.bitCount(now[y]);
+            }
+            if (count >= MIN_ROOM) {
+                return false;
+            }
+            if (count == places) {
+                return true;
+            }
+            places = count;
+        }
+        return true;
+    }
+
+    /** True if the Rat King would fit somewhere next to him, but another robot is in the way. */
+    static boolean ratsBlockTheWay(RobotController rc, long[] fits) {
+        MapLocation me = rc.getLocation();
+        for (Direction dir : directions) {
+            if ((fits[me.y + 1 + dir.dy] >> (me.x + 1 + dir.dx) & 1) != 0 && !rc.canMove(dir)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Bites a cat if one is in reach. A cat covers four tiles and any of them will do. */

@@ -1,53 +1,79 @@
-# Battlecode 2026 Scaffold - Java
+# Battlecode 2027
 
-This is the Battlecode 2026 Java scaffold, containing an `examplefuncsplayer`. Read https://play.battlecode.org/bc26/quick_start !
+Our bots, tools and notes for [MIT Battlecode](https://battlecode.org). The code runs on the 2026 engine until the 2027 game is released at kickoff on Monday, January 4.
 
+## For the 2027 bot
 
-### Project Structure
+1. **The base should know which paths are dead ends before it runs.** Our king ran up a corridor, the cat closed it behind him, and he died there. `MapMemory.isDeadEnd` in the skeleton checks for this.
+2. **Our own robots should stay out of its way.** Our rats boxed the king in while a cat attacked him. The `MAKE_WAY` state in the skeleton is for this.
 
-- `README.md`
-    This file.
-- `build.gradle`
-    The Gradle build file used to build and run players.
-- `src/`
-    Player source code.
-- `test/`
-    Player test code.
-- `client/`
-    Contains the client. The proper executable can be found in this folder (don't move this!)
-- `build/`
-    Contains compiled player code and other artifacts of the build process. Can be safely ignored.
-- `matches/`
-    The output folder for match files.
-- `maps/`
-    The default folder for custom maps.
-- `gradlew`, `gradlew.bat`
-    The Unix (OS X/Linux) and Windows versions, respectively, of the Gradle wrapper. These are nifty scripts that you can execute in a terminal to run the Gradle build tasks of this project. If you aren't planning to do command line development, these can be safely ignored.
-- `gradle/`
-    Contains files used by the Gradle wrapper scripts. Can be safely ignored.
+Also learned in 2026:
 
-### How to get started
+- A robot that follows a wall needs a move limit and must try both ways, or it circles a block forever.
+- Bringing resources home safely mattered more than collecting more of them. Loaded robots should go around enemies.
+- Small changes in win counts are mostly noise. One distance setting won 53-33 and the next one 42-44. Look for the cause in a replay instead of tuning numbers.
 
-You are free to directly edit `examplefuncsplayer`.
-However, we recommend you make a new bot by copying `examplefuncsplayer` to a new package under the `src` folder.
+## Where things are
 
-### Useful Commands
+| Folder | What it is |
+| --- | --- |
+| `src/skeleton` | Start the 2027 bot from a copy of this |
+| `src/mybot_v9` | Our best confirmed 2026 bot |
+| `src/mybot_old`, `src/mybot_v2` to `src/mybot_v8` | Older versions to test against |
+| `src/mybot` | The working copy, the same as v9 |
+| `src/examplefuncsplayer` | The example bot from the organizers |
+| `test` | Unit tests |
+| `tools` | Scripts to run many games and read replays |
 
-- `./gradlew build`
-    Compiles your player
-- `./gradlew run`
-    Runs a game with the settings in gradle.properties
-- `./gradlew update`
-    Update configurations for the latest version -- run this often
-- `./gradlew zipForSubmit`
-    Create a submittable zip file
-- `./gradlew tasks`
-    See what else you can do!
+## The skeleton
 
+Each part is its own file, so we can work on different parts at the same time.
 
-### Configuration 
+| File | What it does | What changes for 2027 |
+| --- | --- | --- |
+| `RobotPlayer` | Starts the right class for each robot and survives exceptions | The robot types |
+| `Robot` | What every robot has: map, navigation, combat, messages | Little |
+| `MapMemory` | Remembers tiles, finds dead ends | Little |
+| `Navigation` | Walks to a target, follows walls, goes around dangers | Turning and digging |
+| `Combat` | Finds enemies, attacks, remembers dangers | Enemy types and distances |
+| `Comms` | The only place that knows which shared array slot means what | The limits and who may write |
+| `King`, `Rat` | What each robot decides. `Rat` is a state machine | Nearly everything |
 
-Look at `gradle.properties` for project-wide configuration.
+Search for `2027:` to find the places that depend on the game.
 
-If you are having any problems with the default client, please report to teh devs and
-feel free to set the `compatibilityClient` configuration to `true` to download a different version of the client.
+To start a bot, copy `src/skeleton` to `src/<bot name>` and change the `package` line at the top of every file to the new name.
+
+## Commands
+
+On Windows use `.\gradlew.bat`, on Mac and Linux `./gradlew`.
+
+```
+./gradlew build            compile everything and run the tests
+./gradlew run              play one game with the settings in gradle.properties
+./gradlew update           get the newest engine version
+./gradlew zipForSubmit     make the file to submit
+```
+
+One game with other settings:
+
+```
+./gradlew run -PteamA=mybot_v9 -PteamB=mybot_v8 -Pmaps=DefaultSmall
+```
+
+Every map from both sides, and a summary of one replay (Python 3.9 or newer, after one `build`):
+
+```
+python tools/run_all.py mybot_v9 examplefuncsplayer
+python tools/replay_report.py matches/some-replay.bc26 A
+```
+
+Keep the computer awake while games run. Sleep causes fake timeout losses.
+
+If Gradle cannot find Java, change `org.gradle.java.home` in `gradle.properties` to your own JDK 21, but do not commit that change. If it says "Unable to delete directory", delete the `build` folder and try again.
+
+## How we work
+
+- Work on your own branch and open a pull request.
+- One change at a time, with the reason written down before the code.
+- A new version is saved only if it wins every game against the example bot and is not worse than the last version over all maps and both sides.
+- Do not commit replays or result files. They are large, and anyone can make them again.

@@ -1,0 +1,227 @@
+> Task :compileJava UP-TO-DATE
+> Task :compileScala NO-SOURCE
+> Task :processResources NO-SOURCE
+> Task :classes UP-TO-DATE
+
+> Task :runJavaLocal
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on 5t4rv4t10n_1337
+[server]                    mybot_v9 (B) wins (round 484)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on DefaultLarge
+[server]                    mybot_v9 (B) wins (round 1180)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on DefaultMedium
+[server]                    mybot_v9 (B) wins (round 1288)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on DefaultSmall
+[server]                    mybot_v9 (B) wins (round 1302)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on EscapeTheNight
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on Meow
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on Nofreecheese
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on TheHeist
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on ZeroDay
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on arrows
+[server]                    mybot_v9 (B) wins (round 1268)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on averyfineline
+[server]                    mybot_v9 (B) wins (round 1286)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on averystrangespace
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on canyoudig
+[server]                    mybot_v9 (B) wins (round 786)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on cheesebottles
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on cheesefarm
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on cheeseguardians
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on closeup
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on corridorofdoomanddespair
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on dirtfulcat
+[server]                    mybot_v9 (B) wins (round 1306)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on dirtpassageway
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on evileye
+[server]                    mybot_v9 (B) wins (round 1282)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on hatefullattice
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on jail
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on keepout
+[server]                    mybot_v9 (B) wins (round 1174)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on knifefight
+[server]                    mybot_v9 (B) wins (round 1304)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on mercifullattice
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on minimaze
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on peaceinourtime
+[server]                    mybot_v9 (B) wins (round 460)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on pipes
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on popthecork
+[server]                    mybot_v9 (B) wins (round 773)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on rift
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on safelycontained
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on sittingducks
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on starvation
+[server]                    mybot_v9 (B) wins (round 1270)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on streetsofnewyork
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on thunderdome
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on tiny
+[server]                    mybot_v9 (B) wins (round 1135)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on toomuchcheese
+[server]                    mybot_v9 (B) wins (round 1270)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on trapped
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on uneruesansfin
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on wallsofparadis
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on whatsthecatdoin
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] examplefuncsplayer vs. mybot_v9 on whereisthecheese
+[server]                    mybot_v9 (B) wins (round 1310)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+
+> Task :runJava
+> Task :run
+
+BUILD SUCCESSFUL in 5m 24s
+2 actionable tasks: 1 executed, 1 up-to-date

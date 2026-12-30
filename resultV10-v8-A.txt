@@ -1,0 +1,227 @@
+> Task :compileJava UP-TO-DATE
+> Task :compileScala NO-SOURCE
+> Task :processResources NO-SOURCE
+> Task :classes UP-TO-DATE
+
+> Task :runJavaLocal
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on 5t4rv4t10n_1337
+[server]                   mybot_v10 (A) wins (round 46)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on DefaultLarge
+[server]                   mybot_v10 (A) wins (round 56)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on DefaultMedium
+[server]                   mybot_v10 (A) wins (round 58)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on DefaultSmall
+[server]                   mybot_v10 (A) wins (round 56)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on EscapeTheNight
+[server]                   mybot_v10 (A) wins (round 2000)
+[server] Reason: The winning team had more points at the end of the game.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on Meow
+[server]                   mybot_v10 (A) wins (round 99)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on Nofreecheese
+[server]                   mybot_v10 (A) wins (round 75)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on TheHeist
+[server]                   mybot_v10 (A) wins (round 2000)
+[server] Reason: The winning team had more points at the end of the game.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on ZeroDay
+[server]                   mybot_v10 (A) wins (round 95)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on arrows
+[server]                   mybot_v10 (A) wins (round 63)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on averyfineline
+[server]                   mybot_v10 (A) wins (round 54)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on averystrangespace
+[server]                   mybot_v10 (A) wins (round 2000)
+[server] Reason: The winning team had more points at the end of the game.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on canyoudig
+[server]                   mybot_v10 (A) wins (round 58)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on cheesebottles
+[server]                   mybot_v10 (A) wins (round 1296)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on cheesefarm
+[server]                   mybot_v10 (A) wins (round 40)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on cheeseguardians
+[server]                   mybot_v10 (A) wins (round 78)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on closeup
+[server]                   mybot_v10 (A) wins (round 1039)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on corridorofdoomanddespair
+[server]                   mybot_v10 (A) wins (round 75)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on dirtfulcat
+[server]                   mybot_v10 (A) wins (round 34)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on dirtpassageway
+[server]                   mybot_v10 (A) wins (round 58)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on evileye
+[server]                   mybot_v10 (A) wins (round 45)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on hatefullattice
+[server]                   mybot_v10 (A) wins (round 59)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on jail
+[server]                   mybot_v10 (A) wins (round 70)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on keepout
+[server]                   mybot_v10 (A) wins (round 44)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on knifefight
+[server]                   mybot_v10 (A) wins (round 21)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on mercifullattice
+[server]                   mybot_v10 (A) wins (round 73)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on minimaze
+[server]                   mybot_v10 (A) wins (round 2000)
+[server] Reason: The winning team had more points at the end of the game.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on peaceinourtime
+[server]                   mybot_v10 (A) wins (round 601)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on pipes
+[server]                   mybot_v10 (A) wins (round 2000)
+[server] Reason: The winning team had more points at the end of the game.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on popthecork
+[server]                   mybot_v10 (A) wins (round 45)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on rift
+[server]                   mybot_v10 (A) wins (round 2000)
+[server] Reason: The winning team had more points at the end of the game.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on safelycontained
+[server]                   mybot_v10 (A) wins (round 103)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on sittingducks
+[server]                   mybot_v10 (A) wins (round 79)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on starvation
+[server]                   mybot_v10 (A) wins (round 47)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on streetsofnewyork
+[server]                   mybot_v10 (A) wins (round 71)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on thunderdome
+[server]                   mybot_v10 (A) wins (round 21)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on tiny
+[server]                   mybot_v10 (A) wins (round 24)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on toomuchcheese
+[server]                   mybot_v10 (A) wins (round 53)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on trapped
+[server]                   mybot_v10 (A) wins (round 109)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on uneruesansfin
+[server]                   mybot_v10 (A) wins (round 2000)
+[server] Reason: The winning team had more points at the end of the game.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on wallsofparadis
+[server]                   mybot_v10 (A) wins (round 282)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on whatsthecatdoin
+[server]                   mybot_v10 (A) wins (round 951)
+[server] Reason: The winning team destroyed all of the enemy team's rat kings.
+[server] -------------------- Match Finished --------------------
+[server] -------------------- Match Starting --------------------
+[server] mybot_v10 vs. mybot_v8 on whereisthecheese
+[server]                   mybot_v10 (A) wins (round 2000)
+[server] Reason: The winning team had more points at the end of the game.
+[server] -------------------- Match Finished --------------------
+
+> Task :runJava
+> Task :run
+
+BUILD SUCCESSFUL in 2m 32s
+2 actionable tasks: 1 executed, 1 up-to-date

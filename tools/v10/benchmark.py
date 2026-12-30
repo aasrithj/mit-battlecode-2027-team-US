@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PLAYER = "mybot_v10"
+PLAYER = "rcCanWin_v10"
 OPPONENTS = ("mybot_v8", "mybot_v9", "examplefuncsplayer")
 OPENS = ("jdk.internal.misc", "jdk.internal.math", "jdk.internal.util", "jdk.internal.access", "sun.security.action")
 WIN = re.compile(r"\[server\]\s+(\w+) \(([AB])\) wins \(round (\d+)\)")

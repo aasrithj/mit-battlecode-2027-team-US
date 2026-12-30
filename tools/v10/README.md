@@ -1,4 +1,4 @@
-# Benchmark mybot_v10
+# Benchmark rcCanWin_v10
 
 Run from the repository root with Python 3.10+, JDK 21 and the Gradle dependency for the version in `engine_version.txt`. The runner reads the cached Battlecode 2026 engine and compiles all four players in a new output directory. It never changes an existing results directory.
 

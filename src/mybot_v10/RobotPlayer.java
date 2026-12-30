@@ -10,13 +10,19 @@ public class RobotPlayer {
     static final int PINNED = 16;
     static final int HUNGRY = 32;
     static final int DIG_RESERVE = 850;
+    static final int TUNNEL_DIRT = 80;
     static final int REINFORCE_HEALTH = UnitType.RAT_KING.health - 3 * GameConstants.CAT_SCRATCH_DAMAGE;
+    static final int ESCAPE_HEALTH = UnitType.RAT_KING.health - 6 * GameConstants.CAT_SCRATCH_DAMAGE;
+    static MapLocation reportedCat;
     static MapLocation publishedHome;
     static MapLocation[] body;
     static int publishedFlags;
     // Reserve food for the king after the first wave. A single delivery cannot fund an upgrade.
     static final int OPENING_ROUNDS = 20;
     static final int RAID_LENGTH = 190;
+    // Even the closest reflection needs two full opening windows of travel.
+    static final int LONG_CROSSING = 2 * OPENING_ROUNDS;
+    static boolean distantFlank;
     static final int OPENING_RESERVE = 1800;
     static final int CHEESE_RESERVE = 2300;
     static final int FED_CHEESE_RESERVE = 1500;
@@ -25,6 +31,8 @@ public class RobotPlayer {
     // Extra cargo slows every action. Stop collecting on subsequent turns after a large pickup.
     static final int RETURN_LOAD = 14 * GameConstants.CHEESE_SPAWN_AMOUNT;
     static final int RECENT_ROUNDS = 200;
+    static final int UPKEEP = GameConstants.RAT_KING_CHEESE_CONSUMPTION * RECENT_ROUNDS;
+    static final int CRITICAL = UPKEEP / 4;
     // Rolling sum of positive changes in the global stock, net of any spending that turn.
     static int[] broughtHome;
     static int recentlyBroughtHome = 0; // the sum of broughtHome
@@ -91,13 +99,33 @@ public class RobotPlayer {
         nextGoal(rc, first);
     }
 
+    // A difference within one sight radius gives neither flank a clear lead.
+    static boolean hasDistantFlank(int dx, int dy) {
+        return dx > LONG_CROSSING && dy > LONG_CROSSING && Math.abs(dx - dy) > KING_VISION;
+    }
+
     static void nextGoal(RobotController rc, int now) {
         int x = rc.getMapWidth() - 1 - spawn.x, y = rc.getMapHeight() - 1 - spawn.y;
         int axis = route++ % 3;
-        if (axis == 1 && Math.abs(x - spawn.x) >= 4) {
-            y = spawn.y;
-        } else if (axis == 2 && Math.abs(y - spawn.y) >= 4) {
-            x = spawn.x;
+        int dx = Math.abs(x - spawn.x), dy = Math.abs(y - spawn.y);
+        // On long trips keep the shorter flank covered and send the
+        // remaining scouts together through the middle.
+        if (hasDistantFlank(dx, dy) && axis == (dx < dy ? 2 : 1)) axis = 0;
+        // On an uneven crossing, group scouts along the long axis only if the
+        // short approach lies just beyond the two kings' combined sight range.
+        // Beyond one more vision radius, keep a separate scout on that route.
+        // Recheck the diagonal after the first search.
+        if (dx >= 2 * KING_VISION && dy >= 2 * KING_VISION) {
+            if (axis != 0 || now == raidUntil - RAID_LENGTH) {
+                if (dy < 3 * KING_VISION && dx > 2 * dy) axis = 1;
+                else if (dx < 3 * KING_VISION && dy > 2 * dx) axis = 2;
+            }
+            if (axis == 1) y = spawn.y;
+            else if (axis == 2) x = spawn.x;
+        } else {
+            // Local foragers cover very short approaches. Use spare scouts on the diagonal.
+            if (axis == 1 && dx >= 4 && 3 * dx >= dy) y = spawn.y;
+            else if (axis == 2 && dy >= 4 && 3 * dy >= dx) x = spawn.x;
         }
         goal = new MapLocation(x, y);
         MapLocation here = rc.getLocation();
@@ -129,7 +157,8 @@ public class RobotPlayer {
         Team ally = rc.getTeam();
         MapLocation cat = null;
         MapLocation victim = null;
-        for (RobotInfo enemy : enemies) {
+        for (int i = 0; i < enemies.length; ++i) {
+            RobotInfo enemy = enemies[i];
             if (enemy.team == ally) continue;
             if (enemy.type == UnitType.CAT) {
                 cat = enemy.location;
@@ -158,7 +187,7 @@ public class RobotPlayer {
         }
         if (round > sightingUntil) {
             Message[] calls = rc.readSqueaks(-1);
-            for (int i = calls.length - 1; i >= 0; i--) {
+            for (int i = calls.length; --i >= 0;) {
                 int bits = calls[i].getBytes();
                 if ((bits & ~4095) == KING_SIGNAL) {
                     sighting = new MapLocation((bits >> 6) & 63, bits & 63);
@@ -210,16 +239,16 @@ public class RobotPlayer {
     // A border is a reason to reverse, not to trace all four sides of the map.
     static void advance(RobotController rc, MapLocation me, MapLocation target) throws GameActionException {
         if (!rc.isMovementReady()) return;
-        Direction direct = me.directionTo(target);
-        int dist = me.distanceSquaredTo(target);
+        int firstStep = 0;
         if (wallHeading >= 0) {
-            if (dist < wallStart) wallHeading = -1;
+            if (me.distanceSquaredTo(target) < wallStart) wallHeading = -1;
             else if (++traceSteps > 56) {
                 wallHeading = -1;
                 hand = -hand;
             }
         }
         if (wallHeading < 0) {
+            Direction direct = me.directionTo(target);
             if (rc.canMove(direct)) {
                 face(rc, direct);
                 rc.move(direct);
@@ -236,6 +265,8 @@ public class RobotPlayer {
                     }
                     return;
                 }
+                // This on-map step is already blocked and any affordable dig was handled.
+                firstStep = 1;
                 if (tile.isPassable()) {
                     // Another robot may move next turn. Try to slip past it first.
                     Direction left = direct.rotateLeft(), right = direct.rotateRight();
@@ -244,11 +275,11 @@ public class RobotPlayer {
                 }
             }
             wallHeading = direct.ordinal();
-            wallStart = dist;
+            wallStart = me.distanceSquaredTo(target);
             traceSteps = 0;
         }
         boolean reversed = false;
-        for (int n = 0; n < 8; n++) {
+        for (int n = firstStep; n < 8; n++) {
             int heading = (wallHeading + n * hand) & 7;
             Direction step = directions[heading];
             if (!rc.canMove(step)) {
@@ -272,12 +303,13 @@ public class RobotPlayer {
     }
 
     static boolean canFundDig(RobotController rc) {
-        return rc.getRawCheese() >= GameConstants.DIG_DIRT_CHEESE_COST || rc.getGlobalCheese() > DIG_RESERVE;
+        return rc.getGlobalCheese() > DIG_RESERVE || rc.getRawCheese() >= GameConstants.DIG_DIRT_CHEESE_COST;
     }
 
     // In a long match, turn a local group of seven rats into a second king.
     // The original king remains the delivery point. Only the new king acknowledges success.
     static final int RALLY_ROUND = 510;
+    static final int RALLY_RESERVE = 2250;
     static final int ENDGAME = GameConstants.GAME_MAX_NUMBER_OF_ROUNDS - 90;
     static int rallyStart;
     static boolean hasGuard;
@@ -304,7 +336,7 @@ public class RobotPlayer {
         if (round - rallyStart < 50) return;
         if (round < ENDGAME) {
             // An early upgrade needs surplus beyond the two kings' upkeep.
-            if (cheese < 2250 || recentlyBroughtHome < 6 * RECENT_ROUNDS
+            if (cheese < RALLY_RESERVE || recentlyBroughtHome < 6 * RECENT_ROUNDS
                     || rc.getCurrentRatCost() < 60 || round > 1160) return;
         } else if (cheese < upgradeReserve(round)) {
             return;
@@ -374,39 +406,43 @@ public class RobotPlayer {
 
     public static void run(RobotController rc) {
         randomState = rc.getID();
-        boolean isKing = rc.getType() == UnitType.RAT_KING;
-        if (isKing) {
+        if (rc.getType() == UnitType.RAT_KING) {
             broughtHome = new int[RECENT_ROUNDS];
-        } else {
-            try {
-                initRaid(rc);
-            } catch (GameActionException e) {
-                raidUntil = 0;
+            while (true) {
+                try {
+                    runKing(rc);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+                Clock.yield();
             }
+        }
+        try {
+            initRaid(rc);
+        } catch (GameActionException e) {
+            raidUntil = 0;
+        }
+        // Scouts switch to foraging once. Avoid testing their original role every later turn.
+        if (raidUntil != 0) {
+            for (int now = rc.getRoundNum(); now <= raidUntil; now = rc.getRoundNum()) {
+                try {
+                    raid(rc, now);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+                Clock.yield();
+            }
+            raidUntil = 0;
+            clearRoute();
         }
         while (true) {
             try {
-                if (isKing) {
-                    runKing(rc);
-                } else if (guard) {
-                    guardHome(rc);
-                } else if (raidUntil == 0) {
-                    runBaby(rc);
-                } else {
-                    int now = rc.getRoundNum();
-                    if (now <= raidUntil) {
-                        raid(rc, now);
-                    } else {
-                        raidUntil = 0;
-                        clearRoute();
-                        runBaby(rc);
-                    }
-                }
+                if (guard) guardHome(rc);
+                else runBaby(rc);
             } catch (Exception e) {
                 e.printStackTrace();
-            } finally {
-                Clock.yield();
             }
+            Clock.yield();
         }
     }
 
@@ -415,22 +451,22 @@ public class RobotPlayer {
         // Widen the sweep every 16 turns, or every four when reserves run low.
         int load = rc.getRawCheese();
         if (load >= RETURN_LOAD) return null;
-        if (load > 0 || (now & 3) != 1 || ((now & 15) != 1 && (flags & HUNGRY) == 0)) {
+        if ((now & 3) != 1 || load > 0 || ((now & 15) != 1 && (flags & HUNGRY) == 0)) {
             // The 90 degree cone intersects the pickup disk in at most four tiles.
             Direction front = rc.getDirection();
             if (rc.canPickUpCheese(me)) rc.pickUpCheese(me);
-            MapLocation tile = me.add(front);
+            MapLocation tile = rc.adjacentLocation(front);
             if (rc.canPickUpCheese(tile)) rc.pickUpCheese(tile);
-            tile = me.add(front.rotateLeft());
+            tile = rc.adjacentLocation(front.rotateLeft());
             if (rc.canPickUpCheese(tile)) rc.pickUpCheese(tile);
-            tile = me.add(front.rotateRight());
+            tile = rc.adjacentLocation(front.rotateRight());
             if (rc.canPickUpCheese(tile)) rc.pickUpCheese(tile);
             return null;
         }
         MapInfo[] tiles = rc.senseNearbyMapInfos();
         MapLocation best = null;
         int bestDist = Integer.MAX_VALUE;
-        for (int i = tiles.length - 1; i >= 0; i--) {
+        for (int i = tiles.length; --i >= 0;) {
             MapInfo tile = tiles[i];
             if (tile.getCheeseAmount() > 0) {
                 MapLocation loc = tile.getMapLocation();
@@ -465,24 +501,31 @@ public class RobotPlayer {
         }
         int now = rc.getRoundNum();
         MapLocation target = collectCheese(rc, me, now, flags);
-        boolean delivering = rc.getRawCheese() > 0;
+        int load = rc.getRawCheese();
         MapLocation home = null;
-        if (delivering || (flags & CAT_ALERT) != 0) {
+        if (load != 0 || (flags & CAT_ALERT) != 0) {
             home = new MapLocation(rc.readSharedArray(0), rc.readSharedArray(1));
-        }
-        if (delivering && deliver(rc, me, home)) {
-            clearRoute();
-            makeWayForKing(rc, me, home);
-            return;
-        }
-
-        // Scout, courier and close-combat turns always scan. Spread quiet forager scans over time.
-        if (!delivering && target == null && (flags & CAT_ALERT) == 0
-                && (now & 3) != 1 && now > alertUntil) {
+            if (load != 0 && deliver(rc, me, home)) {
+                clearRoute();
+                makeWayForKing(rc, me, home);
+                return;
+            }
+        } else if (target == null && (now & 3) != 1 && now > alertUntil) {
             explore(rc, me, flags);
             return;
         }
+
         RobotInfo[] robots = rc.senseNearbyRobots();
+        if (robots.length == 0) {
+            if (load != 0) {
+                goHome(rc, me, home, now, null);
+                return;
+            }
+            if (target == null && home == null) {
+                explore(rc, me, flags);
+                return;
+            }
+        }
         Team ally = rc.getTeam();
         RobotInfo enemy = null;
         MapLocation enemyKing = null;
@@ -491,7 +534,7 @@ public class RobotPlayer {
         int kingDist = Integer.MAX_VALUE;
         int catDist = Integer.MAX_VALUE;
         int catCount = 0;
-        for (int i = robots.length - 1; i >= 0; i--) {
+        for (int i = robots.length; --i >= 0;) {
             RobotInfo robot = robots[i];
             if (robot.team == ally) {
                 continue;
@@ -517,18 +560,23 @@ public class RobotPlayer {
             }
         }
 
-        if (enemy != null || cat != null) alertUntil = now + 3;
+        if (enemy != null || cat != null) {
+            alertUntil = now + ENEMY_MEMORY;
+        } else if (home == null && target == null) {
+            explore(rc, me, flags);
+            return;
+        }
         if (cat != null) {
             lastCat = cat;
             lastCatRound = now;
         }
-        if (delivering) {
+        if (load != 0) {
             if (enemy != null) {
                 lastEnemy = enemy.location;
                 lastEnemySpace = enemy.type == UnitType.RAT_KING ? ENEMY_KING_SPACE : ENEMY_RAT_SPACE;
                 lastEnemyRound = now;
             }
-            goHome(rc, me, home, catCount > 1 ? robots : null);
+            goHome(rc, me, home, now, catCount > 1 ? robots : null);
             // Only inspect the nine body tiles if a bite is possible after the courier's move.
             if (enemyKing != null && rc.isActionReady() && rc.getLocation().distanceSquaredTo(enemyKing) <= 8) {
                 bitePart(rc, UnitType.RAT_KING, enemyKing);
@@ -574,7 +622,11 @@ public class RobotPlayer {
     static void explore(RobotController rc, MapLocation me, int flags) throws GameActionException {
         if (!rc.isMovementReady()) return;
         // When a lot of digging still has not led to contact, probe unseen passages toward midfield.
-        if ((flags & TUNNEL) != 0 && (rc.getID() & 3) == 0 && tunnel(rc, me)) return;
+        if ((flags & TUNNEL) != 0) {
+            // Use half the explorers during a shortage, a quarter during normal expansion.
+            int mask = (flags & HUNGRY) != 0 ? 1 : 3;
+            if ((rc.getID() & mask) == 0 && tunnel(rc, me)) return;
+        }
         if (exploreSteps == 0) {
             if (rc.canMoveForward()) {
                 rc.moveForward();
@@ -741,25 +793,34 @@ public class RobotPlayer {
         retrace = false;
     }
 
-    static void goHome(RobotController rc, MapLocation me, MapLocation home, RobotInfo[] multipleCats)
+    static void goHome(RobotController rc, MapLocation me, MapLocation home, int now, RobotInfo[] multipleCats)
             throws GameActionException {
         if (!rc.isMovementReady()) return;
-        if (avoidEnemies(rc, me, home, multipleCats)) {
+        if (now <= alertUntil && avoidEnemies(rc, me, home, multipleCats, now)) {
             clearRoute();
         } else {
             Direction back = trail[me.y][me.x];
-            if (back != Direction.CENTER && me.distanceSquaredTo(home) > 18
-                    && (retrace || !rc.canMove(me.directionTo(home))) && rc.canMove(back)) {
-                retrace = true;
-                face(rc, back);
-                rc.move(back);
+            Direction step = null;
+            if (back != Direction.CENTER && me.distanceSquaredTo(home) > 18) {
+                Direction direct;
+                if (!retrace && rc.canMove(direct = me.directionTo(home))) {
+                    // Keep an active wall trace intact. Otherwise reuse the free step.
+                    if (wallHeading < 0) step = direct;
+                } else if (rc.canMove(back)) {
+                    retrace = true;
+                    step = back;
+                }
+            }
+            if (step != null) {
+                face(rc, step);
+                rc.move(step);
             } else {
                 retrace = false;
                 advance(rc, me, home);
             }
         }
         MapLocation after = rc.getLocation();
-        if (!me.equals(after) && deliver(rc, after, home)) clearRoute();
+        if (after != me && deliver(rc, after, home)) clearRoute();
     }
 
     static void makeWayForKing(RobotController rc, MapLocation me, MapLocation home) throws GameActionException {
@@ -783,14 +844,15 @@ public class RobotPlayer {
 
     // The cat's reported position is the lower left corner of its 2x2 body.
     static int catDistance(MapLocation loc, MapLocation cat) {
-        int dx = Math.max(cat.x - loc.x, loc.x - cat.x - 1);
-        int dy = Math.max(cat.y - loc.y, loc.y - cat.y - 1);
+        int dx = loc.x - cat.x;
+        int dy = loc.y - cat.y;
+        if (dx > 0) dx--;
+        if (dy > 0) dy--;
         return dx * dx + dy * dy;
     }
 
-    static boolean avoidEnemies(RobotController rc, MapLocation me, MapLocation home, RobotInfo[] multipleCats)
+    static boolean avoidEnemies(RobotController rc, MapLocation me, MapLocation home, RobotInfo[] multipleCats, int round)
             throws GameActionException {
-        int round = rc.getRoundNum();
         boolean catClose = lastCat != null && round - lastCatRound <= ENEMY_MEMORY
                 && catDistance(me, lastCat) <= (CAT_SPACE + 1) * (CAT_SPACE + 1);
         boolean enemyClose = lastEnemy != null && round - lastEnemyRound <= ENEMY_MEMORY
@@ -834,8 +896,28 @@ public class RobotPlayer {
         return true;
     }
 
-    static int reserve(int flags) {
-        return (flags & FED) != 0 ? FED_CHEESE_RESERVE : CHEESE_RESERVE;
+    // The dirt stock measures past excavation. It does not tell us whether a mine is reachable.
+    static int supplyFlags(RobotController rc, int round, int cheese) {
+        if (round >= FED_CHECK_ROUND && recentlyBroughtHome >= UPKEEP) {
+            return cheese > DIG_RESERVE && rc.getDirt() >= TUNNEL_DIRT && rc.isCooperation()
+                    ? FED | TUNNEL : FED;
+        }
+        if (cheese >= DIG_RESERVE) return 0;
+        if (cheese < CRITICAL) return HUNGRY;
+        int dirt = rc.getDirt();
+        if (dirt == 0) return HUNGRY;
+        if (dirt < TUNNEL_DIRT / 2 || round < RECENT_ROUNDS || recentlyBroughtHome >= CRITICAL) return 0;
+        if (dirt < TUNNEL_DIRT) {
+            // Before normal production, let one explorer in four probe a passage
+            // if the first digs yielded little food. Keep a window of upkeep.
+            if (round >= FED_CHECK_ROUND) return 0;
+            // A distant courier may still be several turns from home.
+            // Widen local searches before spending more on a long route.
+            return distantFlank || cheese <= UPKEEP ? HUNGRY : TUNNEL;
+        }
+        if (rc.isCooperation()) return cheese > UPKEEP ? HUNGRY | TUNNEL : HUNGRY;
+        // A damaged king has less time to survive a shortage in combat.
+        return rc.getHealth() < UnitType.RAT_KING.health ? HUNGRY : 0;
     }
 
     static void runKing(RobotController rc) throws GameActionException {
@@ -852,58 +934,55 @@ public class RobotPlayer {
             if (rc.canPickUpCheese(tile)) rc.pickUpCheese(tile);
         }
         int cheese = rc.getGlobalCheese();
-        if (round >= RALLY_ROUND && !hasGuard) {
+        if (round >= RALLY_ROUND && !hasGuard
+                && (rally != null || cheese >= RALLY_RESERVE || round >= ENDGAME)) {
             planRally(rc, me, round, cheese);
-        }
-        if (round == 1) {
-            rc.writeSharedArray(3, me.x);
-            rc.writeSharedArray(4, me.y);
         }
         // Stop searching for trap locations once the alliance rules disable them.
         if (lastTrapRound == Integer.MAX_VALUE && !rc.isCooperation()) {
             lastTrapRound = rc.getBackstabbingTeam() == rc.getTeam()
                     ? 0 : round + GameConstants.CAT_TRAP_ROUNDS_AFTER_BACKSTAB;
         }
-        int gained = Math.max(0, cheese - lastCheese);
+        int gained = cheese - lastCheese;
+        if (gained > 0 || recentlyBroughtHome != 0) {
+            if (gained < 0) gained = 0;
+            int slot = round % RECENT_ROUNDS;
+            recentlyBroughtHome += gained - broughtHome[slot];
+            broughtHome[slot] = gained;
+        }
         lastCheese = cheese;
-        int slot = round % RECENT_ROUNDS;
-        recentlyBroughtHome += gained - broughtHome[slot];
-        broughtHome[slot] = gained;
-        int flags = round >= FED_CHECK_ROUND
-                && recentlyBroughtHome >= GameConstants.RAT_KING_CHEESE_CONSUMPTION * RECENT_ROUNDS ? FED : 0;
+        int flags = supplyFlags(rc, round, cheese);
 
         // Stagger the two team-filtered scans while safe. Once a threat is close, check every turn.
-        boolean alert = round <= watchUntil;
-        RobotInfo[] cats = alert || (round & 3) == 1
+        RobotInfo[] cats = round <= watchUntil || (round & 3) == 1
                 ? rc.senseNearbyRobots(CAT_FLEE_RADIUS_SQUARED, Team.NEUTRAL) : null;
         if (cats != null && cats.length != 0) {
             watchUntil = round + 4;
             flags |= CAT_ALERT;
             if (rc.getHealth() <= REINFORCE_HEALTH && catDistance(me, cats[0].location) <= 8) {
                 flags |= PINNED;
-                rc.writeSharedArray(8, cats[0].location.x);
-                rc.writeSharedArray(9, cats[0].location.y);
+                MapLocation cat = cats[0].location;
+                if (!cat.equals(reportedCat)) {
+                    rc.writeSharedArray(8, cat.x);
+                    rc.writeSharedArray(9, cat.y);
+                    reportedCat = cat;
+                }
             }
         }
         if (rally != null) flags |= RALLY;
-        // On clear ground a wider sweep helps find new food. In tunnels, stick to known paths.
-        if (cheese < DIG_RESERVE && (flags & FED) == 0 && rc.getDirt() == 0) flags |= HUNGRY;
-        if ((flags & FED) != 0 && rc.isCooperation() && rc.getDirt() >= 80 && cheese > DIG_RESERVE)
-            flags |= TUNNEL;
-        if (rc.isActionReady()) {
-            int budget = round <= OPENING_ROUNDS ? OPENING_RESERVE : reserve(flags);
+        if (rc.isActionReady() && ((flags & PINNED) == 0
+                || !breakPin(rc, me, cats[0].location, round, cheese))) {
+            int budget = round <= OPENING_ROUNDS ? OPENING_RESERVE
+                    : (flags & FED) != 0 ? FED_CHEESE_RESERVE : CHEESE_RESERVE;
             if (rally != null) {
                 budget = round < ENDGAME ? 2100 : upgradeReserve(round);
             }
-            if ((flags & PINNED) == 0 || (round & 3) != 0 || cheese < 500
-                    || rc.getCurrentRatCost() >= MAX_RAT_COST || !reinforce(rc, me, cats[0].location)) {
-                kingAction(rc, me, cats, budget, round, cheese);
-            }
+            kingAction(rc, me, cats, budget, round, cheese);
         }
         if (rc.isMovementReady() && rally == null) {
             if ((flags & CAT_ALERT) != 0) {
                 fleeFromCats(rc, me, cats);
-            } else if (cheese < 1550 && recentlyBroughtHome < 2 * RECENT_ROUNDS) {
+            } else if (cheese < 1550 && recentlyBroughtHome < UPKEEP) {
                 if (rc.canMoveForward()) rc.moveForward();
                 else if ((flags & HUNGRY) != 0) {
                     Direction dir = rc.getDirection().rotateRight().rotateRight();
@@ -914,6 +993,13 @@ public class RobotPlayer {
         // Only publish changes. Most turns require no shared-array writes.
         MapLocation after = rc.getLocation();
         if (after != publishedHome && !after.equals(publishedHome)) {
+            if (publishedHome == null) {
+                distantFlank = hasDistantFlank(Math.abs(rc.getMapWidth() - 1 - 2 * me.x),
+                        Math.abs(rc.getMapHeight() - 1 - 2 * me.y));
+                // Scouts need the original spawn even if the king moved on its first turn.
+                rc.writeSharedArray(3, me.x);
+                rc.writeSharedArray(4, me.y);
+            }
             if (publishedHome == null || after.x != publishedHome.x) rc.writeSharedArray(0, after.x);
             if (publishedHome == null || after.y != publishedHome.y) rc.writeSharedArray(1, after.y);
             if (!after.equals(me)) {
@@ -926,6 +1012,45 @@ public class RobotPlayer {
             rc.writeSharedArray(2, flags);
             publishedFlags = flags;
         }
+    }
+
+    static boolean breakPin(RobotController rc, MapLocation me, MapLocation cat, int round, int cheese)
+            throws GameActionException {
+        if (cheese > CRITICAL && rc.getHealth() <= ESCAPE_HEALTH && clearEscape(rc, me, cat)) return true;
+        return (round & 3) == 0 && cheese >= 500 && rc.getCurrentRatCost() < MAX_RAT_COST
+                && reinforce(rc, me, cat);
+    }
+
+    // A one-step cardinal move of a 3x3 king exposes three new tiles.
+    // Prefer a direction with more clearance and fewer digs. Never dig toward a wall.
+    static boolean clearEscape(RobotController rc, MapLocation me, MapLocation cat) throws GameActionException {
+        int best = Integer.MIN_VALUE;
+        int current = catDistance(me, cat);
+        MapLocation dig = null;
+        for (int i = 0; i < 8; i += 2) {
+            Direction dir = directions[i];
+            MapLocation next = me.add(dir);
+            int score = catDistance(next, cat);
+            if (score < current) continue;
+            MapLocation edge = next.add(dir);
+            MapLocation tile = null;
+            for (int j = -1; j <= 1; j++) {
+                MapLocation at = edge.translate(dir.dy * j, dir.dx * j);
+                if (!rc.onTheMap(at)) { tile = null; break; }
+                if (!rc.sensePassability(at)) {
+                    if (!rc.canRemoveDirt(at)) { tile = null; break; }
+                    tile = at;
+                    score -= 3;
+                }
+            }
+            if (tile != null && score > best) {
+                dig = tile;
+                best = score;
+            }
+        }
+        if (dig == null) return false;
+        rc.removeDirt(dig);
+        return true;
     }
 
     // A stationary cat does not trigger new traps. Recruit adjacent defenders on its flanks.
@@ -1064,8 +1189,8 @@ public class RobotPlayer {
      * Returns false if there is no dirt ahead or we cannot afford to dig.
      */
     static boolean digAhead(RobotController rc) throws GameActionException {
-        MapLocation ahead = rc.adjacentLocation(rc.getDirection());
         if (!canFundDig(rc)) return false;
+        MapLocation ahead = rc.adjacentLocation(rc.getDirection());
         if (rc.canRemoveDirt(ahead)) {
             rc.removeDirt(ahead);
             if (rc.canMoveForward()) rc.moveForward();

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run an isolated BC26 A/B matrix and check every server result against its replay."""
+"""Run a BC26 A/B matrix and check every server result against its replay."""
 import argparse
 import csv
 import hashlib
@@ -15,7 +15,7 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PLAYER = "mybot_v10"
-OPPONENTS = ("mybot_v8", "mybot_v9")
+OPPONENTS = ("mybot_v8", "mybot_v9", "examplefuncsplayer")
 OPENS = ("jdk.internal.misc", "jdk.internal.math", "jdk.internal.util", "jdk.internal.access", "sun.security.action")
 WIN = re.compile(r"\[server\]\s+(\w+) \(([AB])\) wins \(round (\d+)\)")
 
@@ -31,7 +31,8 @@ def engine():
 
 
 def play(job, out, jar):
-    name, opponent, side = job
+    maps, opponent, side = job
+    name = maps[0] if len(maps) == 1 else f"{maps[0]}-to-{maps[-1]}"
     a, b = (PLAYER, opponent) if side == "A" else (opponent, PLAYER)
     base = out / "replays" / f"{a}-vs-{b}-on-{name}"
     log, replay = Path(f"{base}.log"), Path(f"{base}.bc26")
@@ -42,7 +43,7 @@ def play(job, out, jar):
         "engine.debug-methods": "false", "engine.enable-profiler": "false",
         "engine.show-indicators": "false", "server.validate-maps": "true",
         "server.alternate-order": "false", "game.map-path": out / "maps",
-        "game.maps": name, "server.save-file": replay,
+        "game.maps": ",".join(maps), "server.save-file": replay,
     }
     for key, team in (("game.team-a", a), ("game.team-b", b)):
         opts.update({key: team, key+".package": team, key+".language": "java", key+".url": classes})
@@ -55,21 +56,21 @@ def play(job, out, jar):
         status = subprocess.run(cmd, cwd=out, stdout=f, stderr=subprocess.STDOUT)
     text = log.read_text()
     wins = WIN.findall(text)
-    if (status.returncode or len(wins) != 1 or text.count("Match Finished") != 1
-            or f"{a} vs. {b} on {name}\n" not in text or not replay.is_file()
+    if (status.returncode or len(wins) != len(maps) or text.count("Match Finished") != len(maps)
+            or re.findall(rf"\[server\] {a} vs\. {b} on (.+)", text) != maps or not replay.is_file()
             or re.search(r"Exception|\[error\]|exceeded|disqualified|skipping|invalid bc", text, re.I)):
         raise RuntimeError(f"Incomplete or invalid game. Inspect {log}")
-    winner, slot, rounds = wins[0]
-    if winner != (a if slot == "A" else b):
+    if any(winner != (a if slot == "A" else b) for winner, slot, _ in wins):
         raise RuntimeError(f"Team mismatch in {log}")
-    return replay, "W" if slot == side else "L", rounds
+    return [(replay, "W" if slot == side else "L", rounds) for _, slot, rounds in wins]
 
 
 def summarize(out, jar, records):
-    command = ["java", "-Xmx512m", "-cp", os.pathsep.join(map(str, (out / "tools", jar))), "ReplayStats"]
+    command = ["java", "-Xmx512m", f"-Dv10.rounds={out / 'rounds.csv'}", "-cp",
+               os.pathsep.join(map(str, (out / "tools", jar))), "ReplayStats"]
     path = out / "games.csv"
     with path.open("w") as csvfile:
-        result = subprocess.run([*command, *(r[0] for r in records.values())], stdout=csvfile,
+        result = subprocess.run([*command, *dict.fromkeys(r[0] for r in records.values())], stdout=csvfile,
                                 stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise RuntimeError(result.stderr)
@@ -97,12 +98,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("output", type=Path, help="New directory for compiled players, logs, maps, replays and CSVs")
     p.add_argument("--jobs", type=int, default=4)
+    p.add_argument("--batch-size", type=int, default=1, help="Consecutive maps per engine process")
     p.add_argument("--seed", type=int, default=71000)
     group = p.add_mutually_exclusive_group()
     group.add_argument("--random", type=int, default=0, help="Use this many generated maps instead of the bundled maps")
     group.add_argument("--map-dir", type=Path, help="Benchmark all .map26 files in this directory")
     args = p.parse_args()
-    if args.jobs < 1 or args.random < 0:
+    if args.jobs < 1 or args.batch_size < 1 or args.random < 0:
         p.error("Invalid job or map count")
     out, jar = args.output.resolve(), engine()
     out.mkdir(parents=True, exist_ok=False)
@@ -136,12 +138,15 @@ def main():
     with (out / "sha256.txt").open("a") as f:
         for path in sorted((out / "maps").glob("*.map26")):
             print(hashlib.sha256(path.read_bytes()).hexdigest(), path, file=f)
-    jobs = list(itertools.product(maps, OPPONENTS, "AB"))
+    batches = [maps[i:i+args.batch_size] for i in range(0, len(maps), args.batch_size)]
+    jobs = list(itertools.product(batches, OPPONENTS, "AB"))
     records = {}
     with ThreadPoolExecutor(args.jobs) as pool:
-        for job, game in zip(jobs, pool.map(lambda key: play(key, out, jar), jobs), strict=True):
-            records[job] = game
-            print(len(records), "/", len(jobs), *job, *game[1:], flush=True)
+        games = pool.map(lambda key: play(key, out, jar), jobs)
+        for (batch, opponent, side), results in zip(jobs, games, strict=True):
+            for name, result in zip(batch, results, strict=True):
+                records[name, opponent, side] = result
+                print(len(records), "/", len(maps)*2*len(OPPONENTS), name, opponent, side, *result[1:], flush=True)
     summarize(out, jar, records)
 
 

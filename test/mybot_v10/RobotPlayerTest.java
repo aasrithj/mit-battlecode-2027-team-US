@@ -11,6 +11,7 @@ import static org.junit.Assert.*;
 public class RobotPlayerTest {
     private MapLocation me = new MapLocation(20, 20);
     private MapLocation home = new MapLocation(35, 20);
+    private int width = 45, height = 40;
     private Direction facing = Direction.EAST;
     private int round = 10;
     private boolean turnReady = true;
@@ -19,7 +20,11 @@ public class RobotPlayerTest {
     private MapLocation bitten;
     private int cheese;
     private int stock = 1800;
-    private int mapScans, robotScans;
+    private int health = UnitType.RAT_KING.health;
+    private int dirt;
+    private MapLocation diggable;
+    private boolean cooperating = true;
+    private int mapScans, robotScans, moveChecks;
     private int buildChecks;
     private final java.util.Set<MapLocation> blocked = new java.util.HashSet<>();
     private final int[] shared = new int[GameConstants.SHARED_ARRAY_SIZE];
@@ -36,6 +41,7 @@ public class RobotPlayerTest {
         RobotPlayer.previous = null;
         RobotPlayer.exploreSteps = 0;
         RobotPlayer.midfield = null;
+        RobotPlayer.distantFlank = false;
         RobotPlayer.clearRoute();
         RobotPlayer.lastEnemy = null;
         RobotPlayer.lastCat = null;
@@ -95,13 +101,16 @@ public class RobotPlayerTest {
                     food = null;
                     yield null;
                 }
-                case "getMapWidth" -> 45;
-                case "getMapHeight" -> 40;
+                case "getMapWidth" -> width;
+                case "getMapHeight" -> height;
                 case "getID" -> 42;
                 case "getGlobalCheese" -> stock;
+                case "getHealth" -> health;
+                case "getDirt" -> dirt;
+                case "isCooperation" -> cooperating;
                 case "getCurrentRatCost" -> 70;
                 case "onTheMap" -> true;
-                case "sensePassability" -> !blocked.contains(args[0]);
+                case "sensePassability" -> !blocked.contains(args[0]) && !args[0].equals(diggable);
                 case "canBuildRat" -> { buildChecks++; yield false; }
                 case "squeak" -> {
                     signal = (int) args[0];
@@ -131,11 +140,16 @@ public class RobotPlayerTest {
                     boolean wall = blocked.contains(tile);
                     yield new MapInfo(tile, !wall, null, wall, false, 0, TrapType.NONE, false);
                 }
-                case "canRemoveDirt" -> false;
+                case "canRemoveDirt" -> args[0].equals(diggable);
+                case "removeDirt" -> {
+                    assertEquals(diggable, args[0]);
+                    diggable = null;
+                    yield null;
+                }
                 case "adjacentLocation" -> me.add((Direction)args[0]);
                 case "isActionReady" -> bitten == null;
                 case "isMovementReady" -> moveReady;
-                case "canMove" -> canMove((Direction) args[0]);
+                case "canMove" -> { moveChecks++; yield canMove((Direction) args[0]); }
                 case "canMoveForward" -> canMove(facing);
                 case "canTurn" -> turnReady;
                 case "turn" -> {
@@ -182,6 +196,84 @@ public class RobotPlayerTest {
         round = 8;
         RobotPlayer.initRaid(rc);
         assertEquals(0, RobotPlayer.raidUntil);
+    }
+
+    @Test
+    public void scoutsGroupForFirstCrossingThenRecheckTheDiagonal() {
+        RobotPlayer.raidUntil = round + RobotPlayer.RAID_LENGTH;
+        for (int route = 0; route < 3; route++) {
+            RobotPlayer.spawn = new MapLocation(2, 14);
+            RobotPlayer.route = route;
+            RobotPlayer.nextGoal(rc, round);
+            assertEquals(new MapLocation(42, 14), RobotPlayer.goal);
+            RobotPlayer.route = route;
+            RobotPlayer.nextGoal(rc, round + 1);
+            assertEquals(new MapLocation(42, route == 0 ? 25 : 14), RobotPlayer.goal);
+
+            RobotPlayer.spawn = new MapLocation(28, 36);
+            RobotPlayer.route = route;
+            RobotPlayer.nextGoal(rc, round);
+            assertEquals(new MapLocation(28, 3), RobotPlayer.goal);
+            RobotPlayer.route = route;
+            RobotPlayer.nextGoal(rc, round + 1);
+            assertEquals(new MapLocation(route == 0 ? 16 : 28, 3), RobotPlayer.goal);
+        }
+    }
+
+    @Test
+    public void onlyLongRoutesMoreThanOneSightRadiusApartHaveADistantFlank() {
+        assertFalse(RobotPlayer.hasDistantFlank(44, 44));
+        assertFalse(RobotPlayer.hasDistantFlank(49, 44));
+        assertTrue(RobotPlayer.hasDistantFlank(50, 44));
+        assertTrue(RobotPlayer.hasDistantFlank(44, 50));
+        assertFalse(RobotPlayer.hasDistantFlank(40, 55));
+    }
+
+    @Test
+    public void longCrossingsKeepTheShortSideAndReinforceTheDiagonal() {
+        width = 58;
+        height = 56;
+        RobotPlayer.spawn = new MapLocation(4, 6);
+        RobotPlayer.route = 1;
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(53, 49), RobotPlayer.goal);
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(4, 49), RobotPlayer.goal);
+
+        RobotPlayer.spawn = new MapLocation(50, 53);
+        RobotPlayer.route = 1;
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(7, 53), RobotPlayer.goal);
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(7, 2), RobotPlayer.goal);
+    }
+
+    @Test
+    public void scoutsKeepSeparateRoutesWhenBothMirrorsAreFar() {
+        RobotPlayer.raidUntil = round + RobotPlayer.RAID_LENGTH;
+        RobotPlayer.spawn = new MapLocation(2, 12);
+        RobotPlayer.route = 0;
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(42, 27), RobotPlayer.goal);
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(42, 12), RobotPlayer.goal);
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(2, 27), RobotPlayer.goal);
+    }
+
+    @Test
+    public void shortMirrorScoutsJoinTheLongDiagonalApproach() {
+        // The map is 45 by 40. Only the short reflection should change.
+        RobotPlayer.spawn = new MapLocation(19, 3);
+        RobotPlayer.route = 1;
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(25, 36), RobotPlayer.goal);
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(19, 36), RobotPlayer.goal);
+        RobotPlayer.spawn = new MapLocation(2, 16);
+        RobotPlayer.route = 2;
+        RobotPlayer.nextGoal(rc, round);
+        assertEquals(new MapLocation(42, 23), RobotPlayer.goal);
     }
 
     @Test
@@ -364,6 +456,17 @@ public class RobotPlayerTest {
     }
 
     @Test
+    public void courierChecksAnOpenShortcutOnlyOnce() throws GameActionException {
+        MapLocation start = me;
+        RobotPlayer.remember(me.add(Direction.SOUTH));
+        cheese = GameConstants.CHEESE_SPAWN_AMOUNT;
+        RobotPlayer.runBaby(rc);
+        assertEquals(start.add(Direction.EAST), me);
+        assertEquals(1, moveChecks);
+        assertFalse(RobotPlayer.retrace);
+    }
+
+    @Test
     public void loadedRatRetracesAnOpenPassageWhenTheShortcutIsBlocked() throws GameActionException {
         MapLocation opening = me.add(Direction.SOUTH);
         RobotPlayer.remember(opening);
@@ -439,6 +542,103 @@ public class RobotPlayerTest {
         assertNull(RobotPlayer.rally);
         RobotPlayer.planRally(rc, home, round, cost);
         assertNotNull(RobotPlayer.rally);
+    }
+
+    @Test
+    public void catDistanceAgreesWithAllFourBodyTiles() {
+        MapLocation cat = me;
+        for (int x = -4; x <= 5; x++) {
+            for (int y = -4; y <= 5; y++) {
+                MapLocation point = cat.translate(x, y);
+                int distance = Integer.MAX_VALUE;
+                for (MapLocation tile : UnitType.CAT.getAllTypeLocations(cat)) {
+                    distance = Math.min(distance, point.distanceSquaredTo(tile));
+                }
+                assertEquals(distance, RobotPlayer.catDistance(point, cat));
+            }
+        }
+    }
+
+    @Test
+    public void kingChecksTheEntireEscapeEdgeBeforeDigging() throws GameActionException {
+        MapLocation cat = me.translate(0, 2);
+        diggable = me.translate(0, -2);
+        blocked.add(me.translate(1, -2));
+        assertFalse(RobotPlayer.clearEscape(rc, me, cat));
+        assertNotNull(diggable);
+        blocked.clear();
+        assertTrue(RobotPlayer.clearEscape(rc, me, cat));
+        assertNull(diggable);
+        assertFalse(RobotPlayer.clearEscape(rc, me, cat));
+    }
+
+    @Test
+    public void kingDoesNotDigTowardTheCat() throws GameActionException {
+        diggable = me.translate(0, 2);
+        assertFalse(RobotPlayer.clearEscape(rc, me, me.translate(0, 3)));
+        assertNotNull(diggable);
+    }
+
+    @Test
+    public void longSupplyLinesBroadenTheSearchWithoutExtraDigging() {
+        RobotPlayer.distantFlank = true;
+        dirt = RobotPlayer.TUNNEL_DIRT / 2;
+        int round = RobotPlayer.RECENT_ROUNDS;
+        int stock = RobotPlayer.UPKEEP + 1;
+        assertEquals(RobotPlayer.HUNGRY, RobotPlayer.supplyFlags(rc, round, stock));
+        RobotPlayer.recentlyBroughtHome = RobotPlayer.CRITICAL;
+        assertEquals(0, RobotPlayer.supplyFlags(rc, round, stock));
+    }
+
+    @Test
+    public void earlyProbeRespectsIncomeAndUpkeep() {
+        int start = RobotPlayer.RECENT_ROUNDS;
+        int funds = RobotPlayer.UPKEEP + 1;
+        dirt = RobotPlayer.TUNNEL_DIRT / 2;
+        assertEquals(0, RobotPlayer.supplyFlags(rc, start - 1, funds));
+        assertEquals(RobotPlayer.TUNNEL, RobotPlayer.supplyFlags(rc, start, funds));
+        assertEquals(RobotPlayer.HUNGRY, RobotPlayer.supplyFlags(rc, start, RobotPlayer.UPKEEP));
+        assertEquals(0, RobotPlayer.supplyFlags(rc, RobotPlayer.FED_CHECK_ROUND, funds));
+        RobotPlayer.recentlyBroughtHome = RobotPlayer.CRITICAL;
+        assertEquals(0, RobotPlayer.supplyFlags(rc, start, funds));
+    }
+
+    @Test
+    public void stalledTunnelsGetASeparateDigBudget() {
+        dirt = RobotPlayer.TUNNEL_DIRT;
+        int window = RobotPlayer.RECENT_ROUNDS;
+        int reserve = RobotPlayer.UPKEEP;
+        assertEquals(0, RobotPlayer.supplyFlags(rc, window - 1, reserve + 1));
+        assertEquals(RobotPlayer.HUNGRY | RobotPlayer.TUNNEL,
+                RobotPlayer.supplyFlags(rc, window, reserve + 1));
+        assertEquals(RobotPlayer.HUNGRY, RobotPlayer.supplyFlags(rc, window, reserve));
+        assertEquals(0, RobotPlayer.supplyFlags(rc, window, RobotPlayer.DIG_RESERVE));
+        RobotPlayer.recentlyBroughtHome = RobotPlayer.CRITICAL;
+        assertEquals(0, RobotPlayer.supplyFlags(rc, window, reserve + 1));
+    }
+
+    @Test
+    public void woundedKingWidensCombatSearchWithoutFundingMoreTunnels() {
+        dirt = 2 * RobotPlayer.TUNNEL_DIRT;
+        cooperating = false;
+        int now = 2 * RobotPlayer.RECENT_ROUNDS;
+        assertEquals(0, RobotPlayer.supplyFlags(rc, now, RobotPlayer.UPKEEP + 1));
+        health -= GameConstants.CAT_SCRATCH_DAMAGE;
+        assertEquals(RobotPlayer.HUNGRY, RobotPlayer.supplyFlags(rc, now, RobotPlayer.UPKEEP + 1));
+        RobotPlayer.recentlyBroughtHome = RobotPlayer.CRITICAL;
+        assertEquals(0, RobotPlayer.supplyFlags(rc, now, RobotPlayer.UPKEEP + 1));
+        assertEquals(RobotPlayer.HUNGRY,
+                RobotPlayer.supplyFlags(rc, now, RobotPlayer.CRITICAL - 1));
+    }
+
+    @Test
+    public void healthySupplyRestoresNormalExploration() {
+        dirt = RobotPlayer.TUNNEL_DIRT;
+        RobotPlayer.recentlyBroughtHome = RobotPlayer.UPKEEP;
+        assertEquals(RobotPlayer.FED | RobotPlayer.TUNNEL,
+                RobotPlayer.supplyFlags(rc, RobotPlayer.FED_CHECK_ROUND, RobotPlayer.DIG_RESERVE + 1));
+        cooperating = false;
+        assertEquals(RobotPlayer.FED, RobotPlayer.supplyFlags(rc, RobotPlayer.FED_CHECK_ROUND, stock));
     }
 
     @Test

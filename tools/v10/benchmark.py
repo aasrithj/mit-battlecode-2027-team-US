@@ -15,7 +15,7 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 PLAYER = "rcCanWin_v10"
-OPPONENTS = ("mybot_v8", "mybot_v9", "examplefuncsplayer")
+OPPONENTS = ("rcCanWin_v8", "rcCanWin_v9", "examplefuncsplayer")
 OPENS = ("jdk.internal.misc", "jdk.internal.math", "jdk.internal.util", "jdk.internal.access", "sun.security.action")
 WIN = re.compile(r"\[server\]\s+(\w+) \(([AB])\) wins \(round (\d+)\)")
 
@@ -113,7 +113,7 @@ def main():
     sources = [ROOT / "src" / t / "RobotPlayer.java" for t in (*OPPONENTS, PLAYER)]
     helpers = [HERE / "RandomMaps.java", HERE / "ReplayStats.java"]
     for files, dest in ((sources, "players"), (helpers, "tools")):
-        subprocess.run(["javac", "--release", "21", "-cp", jar, "-d", out / dest, *files], check=True)
+        subprocess.run(["javac", "--release", "21", "-cp", jar, "-sourcepath", ROOT / "src", "-d", out / dest, *files], check=True)
     with (out / "sha256.txt").open("w") as f:
         for file in [jar, *sources, *helpers, Path(__file__), *sorted((out / "players").rglob("*.class"))]:
             print(hashlib.sha256(file.read_bytes()).hexdigest(), file, file=f)

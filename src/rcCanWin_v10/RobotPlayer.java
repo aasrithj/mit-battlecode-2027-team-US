@@ -1,8 +1,9 @@
 package rcCanWin_v10;
 
 import battlecode.common.*;
+import skeleton.skeleton_02.*;
 
-/** Where the engine starts every robot. Picks the class for its type and calls it once per turn. */
+/** Our tenth bot. All of it is in skeleton_02, so this file only starts the right class for each robot. */
 public class RobotPlayer {
     public static void run(RobotController rc) {
         Robot robot = null;

@@ -18,43 +18,61 @@ Also learned in 2026:
 
 | Folder | What it is |
 | --- | --- |
-| `src/skeleton` | Start the 2027 bot from a copy of this |
-| `src/rcCanWin_v10` | Our best 2026 bot |
-| `src/rcCanWin` | The working copy, the same as v10 for now |
-| `src/mybot_old`, `src/mybot_v2` to `src/mybot_v9` | Older versions to test against. Do not change them, or old results no longer compare |
+| `src/rcCanWin` | The bot we submit. It plays our best version, so only the version number in it changes |
+| `src/rcCanWin_v1` to `src/rcCanWin_v11` | Every version we saved, one file each. Do not change how they play, or old results no longer compare |
+| `src/skeleton` | The code that our bots share |
 | `src/examplefuncsplayer` | The example bot from the organizers |
 | `test` | Unit tests |
 | `tools` | Scripts to run many games and read replays |
 
-## The skeleton
+## Skeletons
+
+A bot is one file, `RobotPlayer.java`. Everything it shares with other bots is in a skeleton.
+
+| Skeleton | What it is |
+| --- | --- |
+| `skeleton_01` | A simple start for the 2027 bot |
+| `skeleton_02` | The parts of v10. v10 and v11 both use it |
 
 Each part is its own file, so we can work on different parts at the same time.
 
 | File | What it does | What changes for 2027 |
 | --- | --- | --- |
-| `RobotPlayer` | Starts the right class for each robot and survives exceptions | The robot types |
 | `Robot` | What every robot has: map, navigation, combat, messages | Little |
-| `MapMemory` | Remembers tiles, finds dead ends | Little |
+| `MapMemory` | Remembers tiles. In `skeleton_01` it also finds dead ends | Little |
 | `Navigation` | Walks to a target, follows walls, goes around dangers | Turning and digging |
 | `Combat` | Finds enemies, attacks, remembers dangers | Enemy types and distances |
 | `Comms` | The only place that knows which shared array slot means what | The limits and who may write |
 | `King`, `Rat` | What each robot decides. `Rat` is a state machine | Nearly everything |
+| `Scout`, `Supply` | Only in `skeleton_02`: attacks the enemy king, and tracks how much cheese comes in | Nearly everything |
 
-`rcCanWin_v10` uses the same files and is a full example of how to fill them in. It also has `Scout` (looks for the enemy king and attacks him) and `Supply` (how much cheese comes in and what to do about it).
+Search `skeleton_01` for `2027:` to find the places that depend on the game.
 
-Search for `2027:` to find the places that depend on the game.
+To make a new version:
 
-To start a bot, copy `src/skeleton` to `src/<bot name>` and change the `package` line at the top of every file to the new name.
+1. Copy the folder of the last version and change the `package` line to the new name.
+2. In that one file, extend the class you want to change and override only the methods that differ. `rcCanWin_v11` shows how: it changes when the king builds and how hard we bite.
+3. If the skeleton has no method for your change, move that part of the skeleton into its own `protected` method first, without changing what it does.
+4. For bigger changes, copy the skeleton to `skeleton_03`. Changing how a skeleton plays also changes every old version that uses it.
 
-## Results of v10
+## Results
 
-All 43 maps from both sides, played with `tools/run_all.py` on December 30, 2026.
+All 43 maps from both sides, played with `tools/run_all.py` on December 31, 2026.
 
-| Opponent | Wins as A | Wins as B |
-| --- | --- | --- |
-| `examplefuncsplayer` | 43 of 43 | 43 of 43 |
-| `mybot_v9` | 43 of 43 | 43 of 43 |
-| `mybot_v8` | 43 of 43 | 43 of 43 |
+| Bot | Opponent | Wins as A | Wins as B | Total |
+| --- | --- | --- | --- | --- |
+| `rcCanWin_v11` | `examplefuncsplayer` | 43 | 43 | 86 of 86 |
+| `rcCanWin_v11` | `rcCanWin_v10` | 30 | 33 | 63 of 86 |
+| `rcCanWin_v11` | `rcCanWin_v9` | 41 | 43 | 84 of 86 |
+| `rcCanWin_v11` | `rcCanWin_v8` | 43 | 42 | 85 of 86 |
+| `rcCanWin_v10` | `examplefuncsplayer` | 43 | 43 | 86 of 86 |
+| `rcCanWin_v10` | `rcCanWin_v9` | 43 | 43 | 86 of 86 |
+
+v11 loses to v9 on cheesebottles and wallsofparadis as A, and to v8 on cheesebottles as B. v10 wins those games.
+
+On 45 random maps that we did not use while making v11, it won 74 of 90 games against v10. Both v10 and v11 won all 90 against the example bot. To play your own maps, add `--map-dir` with their folder.
+
+v1 to v9 were called `mybot_old` and `mybot_v2` to `mybot_v9` before.
 
 ## Commands
 
@@ -70,13 +88,13 @@ On Windows use `.\gradlew.bat`, on Mac and Linux `./gradlew`.
 One game with other settings:
 
 ```
-./gradlew run -PteamA=rcCanWin_v10 -PteamB=mybot_v9 -Pmaps=DefaultSmall
+./gradlew run -PteamA=rcCanWin_v11 -PteamB=rcCanWin_v10 -Pmaps=DefaultSmall
 ```
 
 Every map from both sides, and a summary of one replay (Python 3.9 or newer, after one `build`):
 
 ```
-python tools/run_all.py rcCanWin_v10 examplefuncsplayer
+python tools/run_all.py rcCanWin_v11 examplefuncsplayer
 python tools/replay_report.py matches/some-replay.bc26 A
 ```
 

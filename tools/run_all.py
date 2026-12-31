@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Play one bot against another on every map, from both sides.
 
-    python tools/run_all.py mybot_v9 examplefuncsplayer
-    python tools/run_all.py mybot_v9 mybot_v8 --maps DefaultSmall,Meow --jobs 2
+    python tools/run_all.py rcCanWin_v11 examplefuncsplayer
+    python tools/run_all.py rcCanWin_v11 rcCanWin_v10 --maps DefaultSmall,Meow --jobs 2
 
 Needs Python 3.9+, JDK 21 and one earlier run of "gradlew build", which downloads the engine. Replays and
 logs go to build/run_all, which git ignores. Keep the computer awake: sleep causes fake timeout losses.
@@ -57,13 +57,13 @@ def find_java(name):
     sys.exit(f"No JDK {JAVA} found. Install it and set JAVA_HOME to its folder.")
 
 
-def play(job, classes, jar, out):
+def play(job, classes, jar, out, map_dir):
     team_a, team_b, game_map = job
     base = out / f"{team_a}-vs-{team_b}-on-{game_map}"
     log = Path(f"{base}.log")
     replay = Path(f"{base}{REPLAY_ENDING}")
     options = {
-        "server.mode": "headless", "server.map-path": ROOT / "maps", "server.wait-for-client": "false",
+        "server.mode": "headless", "game.map-path": map_dir, "server.wait-for-client": "false",
         "server.robot-player-to-system-out": "true", "server.debug": "false", "server.validate-maps": "true",
         "server.alternate-order": "false", "server.save-file": replay,
         "engine.debug-methods": "false", "engine.enable-profiler": "false", "engine.show-indicators": "true",
@@ -94,6 +94,7 @@ def main():
     parser.add_argument("bot")
     parser.add_argument("opponent")
     parser.add_argument("--maps", help="only these maps, with commas in between")
+    parser.add_argument("--map-dir", type=Path, default=ROOT / "maps", help="play the maps in this folder instead")
     parser.add_argument("--jobs", type=int, default=4, help="games at the same time (default 4)")
     args = parser.parse_args()
     if args.bot == args.opponent:
@@ -109,10 +110,14 @@ def main():
         if not found:
             sys.exit(f"No bot in src/{bot}")
         sources += found
-    subprocess.run([find_java("javac"), "-nowarn", "-cp", str(jar), "-d", str(classes), *sources], check=True)
+    subprocess.run([find_java("javac"), "-nowarn", "-cp", str(jar), "-sourcepath", str(ROOT / "src"),
+                    "-d", str(classes), *sources], check=True)
 
     if args.maps:
         maps = args.maps.split(",")
+    elif args.map_dir != ROOT / "maps":
+        args.map_dir = args.map_dir.resolve()
+        maps = sorted(p.stem for p in args.map_dir.glob(f"*{MAP_ENDING}"))
     else:
         with ZipFile(jar) as z:
             maps = sorted(Path(n).stem for n in z.namelist() if n.endswith(MAP_ENDING))
@@ -121,13 +126,13 @@ def main():
     wins = {"A": 0, "B": 0}
     lost, problems, exceptions = [], [], 0
     with ThreadPoolExecutor(args.jobs) as pool:
-        for job, (win, notes, text) in zip(jobs, pool.map(lambda j: play(j, classes, jar, out), jobs)):
+        for job, (win, notes, text) in zip(jobs, pool.map(lambda j: play(j, classes, jar, out, args.map_dir), jobs)):
             side = "A" if job[0] == args.bot else "B"
             result = "no result, see the log" if win is None else "WIN" if win[1] == args.bot else "LOSS"
-            thrown = len(re.findall(rf"at {re.escape(args.bot)}\.", text))
+            thrown = len(re.findall(rf"at (?:{re.escape(args.bot)}|skeleton)\.", text))
             exceptions += thrown
             if thrown:
-                notes.append("our bot threw an exception, see the log")
+                notes.append("exception in our bot or a skeleton, see the log")
             if result == "WIN":
                 wins[side] += 1
             else:

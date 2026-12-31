@@ -88,7 +88,7 @@ public final class ReplayStats {
                 }
                 case Event.Round -> {
                     event.e(round);
-                    int v = names[1].equals("mybot_v10") ? 1 : 2;
+                    int v = names[1].equals("rcCanWin_v10") ? 1 : 2;
                     int baby = 0, king = 0, units = 0;
                     for (int j = 0; j < round.turnsLength(); j++) {
                         round.turns(turn, j);
@@ -143,8 +143,8 @@ public final class ReplayStats {
                                Usage[][] stats, Round round, int upgraded) throws IOException {
         if (map == null || end == null || end.winner() < 1 || end.winner() > 2
                 || end.totalRounds() != round.roundId()) throw new IOException("Bad replay " + file);
-        int v = names[1].equals("mybot_v10") ? 1 : 2, other = 3-v;
-        if (!names[v].equals("mybot_v10")) throw new IOException("Missing v10 in " + file);
+        int v = names[1].equals("rcCanWin_v10") ? 1 : 2, other = 3-v;
+        if (!names[v].equals("rcCanWin_v10")) throw new IOException("Missing v10 in " + file);
         int i = round.teamIds(0) == v ? 0 : 1;
         System.out.println(String.join(",", map.name(), names[other], v == 1 ? "A" : "B",
                 end.winner() == v ? "W" : "L", "" + end.totalRounds(), WinType.name(end.winType()),

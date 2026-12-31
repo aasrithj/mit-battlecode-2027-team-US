@@ -6,3 +6,7 @@ client/
 .DS_Store
 
 __pycache__/
+
+# Replays and results are large, and anyone can make them again
+matches/
+result*.txt

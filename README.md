@@ -59,16 +59,16 @@ To make a new version:
 
 All 43 maps from both sides, played with `tools/run_all.py` on December 31, 2026.
 
-| Bot | Opponent | Wins as A | Wins as B | Total |
-| --- | --- | --- | --- | --- |
-| `rcCanWin_v11` | `examplefuncsplayer` | 43 | 43 | 86 of 86 |
-| `rcCanWin_v11` | `rcCanWin_v10` | 30 | 33 | 63 of 86 |
-| `rcCanWin_v11` | `rcCanWin_v9` | 41 | 43 | 84 of 86 |
-| `rcCanWin_v11` | `rcCanWin_v8` | 43 | 42 | 85 of 86 |
-| `rcCanWin_v10` | `examplefuncsplayer` | 43 | 43 | 86 of 86 |
-| `rcCanWin_v10` | `rcCanWin_v9` | 43 | 43 | 86 of 86 |
+| Bot | Opponent | Wins as A | Wins as B | Total | Known losses |
+| --- | --- | --- | --- | --- | --- |
+| `rcCanWin_v11` | `examplefuncsplayer` | 43 | 43 | 86 of 86 | None |
+| `rcCanWin_v11` | `rcCanWin_v10` | 30 | 33 | 63 of 86 | 23 games |
+| `rcCanWin_v11` | `rcCanWin_v9` | 41 | 43 | 84 of 86 | cheesebottles as A, wallsofparadis as A |
+| `rcCanWin_v11` | `rcCanWin_v8` | 43 | 42 | 85 of 86 | cheesebottles as B |
+| `rcCanWin_v10` | `examplefuncsplayer` | 43 | 43 | 86 of 86 | None |
+| `rcCanWin_v10` | `rcCanWin_v9` | 43 | 43 | 86 of 86 | None |
 
-v11 loses to v9 on cheesebottles and wallsofparadis as A, and to v8 on cheesebottles as B. v10 wins those games.
+v11 is the bot we work with. v10 stays as it is, to compare new versions against. v10 wins the three games that v11 loses to v9 and v8.
 
 On 45 random maps that we did not use while making v11, it won 74 of 90 games against v10. Both v10 and v11 won all 90 against the example bot. To play your own maps, add `--map-dir` with their folder.
 

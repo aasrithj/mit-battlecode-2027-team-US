@@ -78,6 +78,8 @@ v11 is the bot we work with. v10 stays as it is, to compare new versions against
 
 On 45 random maps that we did not use while making v11 or v12, v11 won 74 of 90 games against v10. On the same maps v12 won 65 of 90 against v11. All three won all 90 against the example bot. To play your own maps, add `--map-dir` with their folder.
 
+The most bytecode a v12 rat used in one turn is 8,018. The 2026 limit is 17,500 per turn for a rat and 20,000 for a king. When a plan does not fit in one turn, the rat goes on with it next turn. Until it is done, the rat follows its last plan, or walks straight and follows walls if it has none. With a planning budget of 0, v12 still won all 12 test games against the example bot on 6 maps.
+
 v1 to v9 were called `mybot_old` and `mybot_v2` to `mybot_v9` before.
 
 ## Commands

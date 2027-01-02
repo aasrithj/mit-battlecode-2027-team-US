@@ -19,7 +19,7 @@ Also learned in 2026:
 | Folder | What it is |
 | --- | --- |
 | `src/rcCanWin` | The bot we submit. It plays our best version, so only the version number in it changes |
-| `src/rcCanWin_v1` to `src/rcCanWin_v11` | Every version we saved, one file each. Do not change how they play, or old results no longer compare |
+| `src/rcCanWin_v1` to `src/rcCanWin_v12` | Every version we saved, one file each. Do not change how they play, or old results no longer compare |
 | `src/skeleton` | The code that our bots share |
 | `src/examplefuncsplayer` | The example bot from the organizers |
 | `test` | Unit tests |
@@ -33,18 +33,20 @@ A bot is one file, `RobotPlayer.java`. Everything it shares with other bots is i
 | --- | --- |
 | `skeleton_01` | A simple start for the 2027 bot |
 | `skeleton_02` | The parts of v10. v10 and v11 both use it |
+| `skeleton_03` | The parts of v12. It adds path planning, which we can reuse in 2027 |
 
 Each part is its own file, so we can work on different parts at the same time.
 
 | File | What it does | What changes for 2027 |
 | --- | --- | --- |
 | `Robot` | What every robot has: map, navigation, combat, messages | Little |
-| `MapMemory` | Remembers tiles. In `skeleton_01` it also finds dead ends | Little |
+| `MapMemory` | Remembers tiles. In `skeleton_01` it also finds dead ends, and in `skeleton_03` it rules out map symmetries | Little |
+| `PathFinder` | Only in `skeleton_03`: plans the shortest way around every wall we have seen | The bytecode budget |
 | `Navigation` | Walks to a target, follows walls, goes around dangers | Turning and digging |
 | `Combat` | Finds enemies, attacks, remembers dangers | Enemy types and distances |
 | `Comms` | The only place that knows which shared array slot means what | The limits and who may write |
 | `King`, `Rat` | What each robot decides. `Rat` is a state machine | Nearly everything |
-| `Scout`, `Supply` | Only in `skeleton_02`: attacks the enemy king, and tracks how much cheese comes in | Nearly everything |
+| `Scout`, `Supply` | Not in `skeleton_01`: attacks the enemy king, and tracks how much cheese comes in | Nearly everything |
 
 Search `skeleton_01` for `2027:` to find the places that depend on the game.
 
@@ -53,14 +55,18 @@ To make a new version:
 1. Copy the folder of the last version and change the `package` line to the new name.
 2. In that one file, extend the class you want to change and override only the methods that differ. `rcCanWin_v11` shows how: it changes when the king builds and how hard we bite.
 3. If the skeleton has no method for your change, move that part of the skeleton into its own `protected` method first, without changing what it does.
-4. For bigger changes, copy the skeleton to `skeleton_03`. Changing how a skeleton plays also changes every old version that uses it.
+4. For bigger changes, copy the skeleton to `skeleton_04`. Changing how a skeleton plays also changes every old version that uses it.
 
 ## Results
 
-All 43 maps from both sides, played with `tools/run_all.py` on December 31, 2026.
+All 43 maps from both sides, played with `tools/run_all.py` on December 31, 2026 (v10 and v11) and January 1, 2027 (v12).
 
 | Bot | Opponent | Wins as A | Wins as B | Total | Known losses |
 | --- | --- | --- | --- | --- | --- |
+| `rcCanWin_v12` | `examplefuncsplayer` | 43 | 43 | 86 of 86 | None |
+| `rcCanWin_v12` | `rcCanWin_v11` | 30 | 31 | 61 of 86 | 25 games |
+| `rcCanWin_v12` | `rcCanWin_v10` | 37 | 35 | 72 of 86 | 14 games |
+| `rcCanWin_v12` | `rcCanWin_v9` | 41 | 42 | 83 of 86 | averystrangespace as A, whatsthecatdoin as A and B |
 | `rcCanWin_v11` | `examplefuncsplayer` | 43 | 43 | 86 of 86 | None |
 | `rcCanWin_v11` | `rcCanWin_v10` | 30 | 33 | 63 of 86 | 23 games |
 | `rcCanWin_v11` | `rcCanWin_v9` | 41 | 43 | 84 of 86 | cheesebottles as A, wallsofparadis as A |
@@ -70,7 +76,7 @@ All 43 maps from both sides, played with `tools/run_all.py` on December 31, 2026
 
 v11 is the bot we work with. v10 stays as it is, to compare new versions against. v10 wins the three games that v11 loses to v9 and v8.
 
-On 45 random maps that we did not use while making v11, it won 74 of 90 games against v10. Both v10 and v11 won all 90 against the example bot. To play your own maps, add `--map-dir` with their folder.
+On 45 random maps that we did not use while making v11 or v12, v11 won 74 of 90 games against v10. On the same maps v12 won 65 of 90 against v11. All three won all 90 against the example bot. To play your own maps, add `--map-dir` with their folder.
 
 v1 to v9 were called `mybot_old` and `mybot_v2` to `mybot_v9` before.
 
